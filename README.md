@@ -1,72 +1,223 @@
-# DineFlow
+# DineFlow – Restaurant Digital Menu
 
-DineFlow is a single-restaurant digital menu and management system. Customers browse a public responsive menu at `/menu`; an administrator manages foods, categories, restaurant details, images, QR access, and database-backed menu analytics.
+A responsive digital menu and restaurant management system built with React, Node.js, Express, and MongoDB.
 
-## Version 1 Features
+DineFlow allows restaurant customers to browse a digital menu using a public URL or QR code. Restaurant administrators can securely manage food items, categories, restaurant information, food images, and menu analytics through an admin dashboard.
 
-- Public menu with search, category filtering, food availability, and restaurant contact information.
-- Administrator login with bcrypt password hashing, HttpOnly cookie sessions, CSRF protection, and revocable sessions.
-- Protected food and category management.
-- Food and restaurant logo uploads with content-signature validation.
-- Cloudinary storage in production and local uploads during development.
-- QR code preview, download, printing, and public link copying.
-- Restaurant settings.
-- Database-derived dashboard statistics and Recharts visualizations.
-- Responsive layouts with custom CSS.
+> **Project status:** Version 1 development is complete and automated tests pass. Production hosting, live MongoDB Atlas connectivity, Cloudinary production uploads, and real-device QR verification are pending.
 
-Payments, ordering, delivery, reservations, and public administrator registration are not included.
+---
 
-## Technology
+## Features
 
-- Frontend: React, Vite, JavaScript, React Router, Axios, Recharts, custom CSS.
-- Backend: Node.js, Express, Mongoose, MongoDB.
-- Authentication: bcryptjs, JWT in HttpOnly cookies, CSRF double-submit protection.
-- Images: Cloudinary in production; local development uploads.
-- QR: `qrcode`.
-- Tests: Node test runner and in-memory MongoDB integration tests.
+### Customer-facing digital menu
+- Responsive, mobile-first menu interface.
+- Browse food items by category.
+- Search menu items.
+- Display food availability and prices.
+- View restaurant information and contact details.
+- Access the menu through a public URL or QR code.
 
-## Project Structure
+### Admin dashboard
+- Secure administrator login.
+- Add, edit, and delete food items.
+- Create, update, and delete categories.
+- Update food prices and availability.
+- Upload and manage food images.
+- Configure restaurant information and logo.
+- Generate, preview, download, and print QR codes.
+- View database-backed dashboard statistics and charts.
+
+### Security
+- Password hashing using bcrypt.
+- JWT-based authentication using HttpOnly cookies.
+- CSRF double-submit token protection.
+- Revocable administrator sessions.
+- Protected administrative API routes.
+- Server-side input validation.
+- Image content-signature validation.
+- Production image storage using Cloudinary.
+
+### Image management
+- Local image storage during development.
+- Cloudinary storage in production.
+- JPEG, PNG, and WebP support.
+- Maximum image size: 5 MB.
+- Image replacement and deletion support.
+
+---
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, Vite, JavaScript |
+| Routing | React Router |
+| HTTP Client | Axios |
+| Charts | Recharts |
+| Styling | Custom CSS |
+| Backend | Node.js, Express |
+| Database | MongoDB, Mongoose |
+| Authentication | JWT, bcryptjs, HttpOnly Cookies |
+| Security | CSRF protection, input validation |
+| Image Storage | Cloudinary |
+| QR Code | qrcode |
+| Testing | Node.js Test Runner, mongodb-memory-server |
+| Linting | Oxlint |
+
+---
+
+## Project Architecture
 
 ```text
-frontend/
-  src/
-    components/
-    context/
-    layouts/
-    pages/
-    services/
-    styles/
-backend/
-  config/
-  controllers/
-  middleware/
-  models/
-  routes/
-  scripts/
-  tests/
-  utils/
-  uploads/             # Development-only, ignored by Git
-docs/
+restaurant-digital-menu/
+│
+├── frontend/
+│   ├── public/
+│   ├── src/
+│   │   ├── components/
+│   │   ├── context/
+│   │   ├── layouts/
+│   │   ├── pages/
+│   │   ├── services/
+│   │   ├── styles/
+│   │   └── App.jsx
+│   ├── tests/
+│   ├── package.json
+│   └── .env.example
+│
+├── backend/
+│   ├── config/
+│   ├── controllers/
+│   ├── middleware/
+│   ├── models/
+│   ├── routes/
+│   ├── scripts/
+│   ├── tests/
+│   ├── utils/
+│   ├── server.js
+│   ├── package.json
+│   └── .env.example
+│
+├── docs/
+│   ├── API_DOCUMENTATION.md
+│   ├── DATABASE_DESIGN.md
+│   ├── DEPLOYMENT_GUIDE.md
+│   ├── PROJECT_OVERVIEW.md
+│   ├── REQUIREMENTS.md
+│   └── SYSTEM_ARCHITECTURE.md
+│
+├── .gitignore
+└── README.md
 ```
 
-## Development Setup
+---
 
-Requirements: Node.js, npm, and MongoDB locally or MongoDB Atlas.
+## Getting Started
 
-1. Copy `backend/.env.example` to `backend/.env` and `frontend/.env.example` to `frontend/.env`.
-2. Configure `MONGODB_URI`, `JWT_SECRET` (at least 32 random characters), `INITIAL_ADMIN_EMAIL`, and a strong `INITIAL_ADMIN_PASSWORD` in the backend environment. Set `PORT=5001`; port 5000 is occupied by another local application in the current workspace.
-3. Use `FRONTEND_URL=http://localhost:5173`, `COOKIE_SAME_SITE=strict`, and `PUBLIC_MENU_URL=http://localhost:5173/menu` for local development. Set frontend `VITE_API_URL=http://localhost:5001/api` to match.
-4. Start MongoDB.
-5. In a terminal:
+### Prerequisites
+
+Install the following:
+
+- Node.js 22 or a compatible supported release.
+- npm.
+- MongoDB Community Server or MongoDB Atlas.
+- Git.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/Syam12max/restaurant-digital-menu.git
+cd restaurant-digital-menu
+```
+
+### 2. Configure backend environment
+
+Open a terminal in the project root:
+
+```powershell
+Copy-Item backend/.env.example backend/.env
+```
+
+Open `backend/.env` and configure:
+
+```env
+PORT=5001
+NODE_ENV=development
+
+MONGODB_URI=mongodb://127.0.0.1:27017/dineflow
+
+JWT_SECRET=your_long_random_secret_at_least_32_characters
+JWT_EXPIRES_IN=1d
+
+FRONTEND_URL=http://localhost:5173
+COOKIE_SAME_SITE=strict
+
+PUBLIC_MENU_URL=http://localhost:5173/menu
+
+INITIAL_ADMIN_EMAIL=admin@example.com
+INITIAL_ADMIN_PASSWORD=your_unique_strong_password
+INITIAL_ADMIN_NAME=Restaurant Administrator
+
+RESTAURANT_NAME=DineFlow Restaurant
+
+CLOUDINARY_CLOUD_NAME=
+CLOUDINARY_API_KEY=
+CLOUDINARY_API_SECRET=
+```
+
+Use your own secure credentials. Never commit `.env` files or share database connection strings and API secrets.
+
+### 3. Configure frontend environment
+
+```powershell
+Copy-Item frontend/.env.example frontend/.env
+```
+
+The frontend environment should contain:
+
+```env
+VITE_API_URL=http://localhost:5001/api
+```
+
+### 4. Install backend dependencies
 
 ```powershell
 cd backend
 npm install
+```
+
+### 5. Create the initial administrator
+
+After MongoDB is running and backend environment variables are configured:
+
+```powershell
 npm run setup:admin
+```
+
+The setup script creates the initial administrator and default restaurant record when required. Administrator passwords are stored as bcrypt hashes.
+
+### 6. Start the backend
+
+```powershell
 npm run dev
 ```
 
-6. In a second terminal:
+Backend development server:
+
+```text
+http://localhost:5001
+```
+
+Health endpoint:
+
+```text
+http://localhost:5001/api/health
+```
+
+### 7. Start the frontend
+
+Open a second terminal:
 
 ```powershell
 cd frontend
@@ -74,40 +225,171 @@ npm install
 npm run dev
 ```
 
-7. Open `http://localhost:5173/menu` or `http://localhost:5173/admin/login`.
+Open the application:
 
-The setup script creates the initial restaurant record if needed and stores only a bcrypt password hash. It prevents duplicate initial administrators. Do not leave example credentials or commit `.env` files. For local MongoDB and Atlas instructions, see [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md).
+| Page | Local URL |
+|---|---|
+| Public Menu | http://localhost:5173/menu |
+| Admin Login | http://localhost:5173/admin/login |
 
-## Authentication and Cookies
+---
 
-In development, the API issues HttpOnly cookies with `Secure=false` and `SameSite=Strict`, suitable for the local Vite and API origins. In production, run behind HTTPS; cookies become `Secure`. Same-site frontend/API hosting should use `COOKIE_SAME_SITE=strict`. If hosted on different sites, use `COOKIE_SAME_SITE=none` only with HTTPS. Unsafe requests require the CSRF token returned by `/api/auth/csrf`.
+## Environment Variables
 
-The frontend does not store a JWT in localStorage or expose it to JavaScript.
+### Backend
 
-## Image Storage
+| Variable | Purpose |
+|---|---|
+| `PORT` | Backend server port |
+| `NODE_ENV` | Application environment |
+| `MONGODB_URI` | MongoDB connection string |
+| `JWT_SECRET` | JWT signing secret |
+| `JWT_EXPIRES_IN` | JWT expiration |
+| `FRONTEND_URL` | Allowed frontend origin |
+| `COOKIE_SAME_SITE` | Cookie SameSite policy |
+| `PUBLIC_MENU_URL` | Public menu URL used for QR generation |
+| `INITIAL_ADMIN_EMAIL` | Initial administrator email |
+| `INITIAL_ADMIN_PASSWORD` | Initial administrator password |
+| `INITIAL_ADMIN_NAME` | Initial administrator name |
+| `CLOUDINARY_CLOUD_NAME` | Cloudinary cloud name |
+| `CLOUDINARY_API_KEY` | Cloudinary API key |
+| `CLOUDINARY_API_SECRET` | Cloudinary API secret |
 
-Development without Cloudinary stores validated image files under `backend/uploads`, served by the backend and ignored by Git. Production uploads require `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET`; production falls back to no local storage and rejects uploads if these are missing.
+### Frontend
 
-Allowed formats are JPEG, PNG, and WebP, detected from file contents, with a 5 MB maximum.
+| Variable | Purpose |
+|---|---|
+| `VITE_API_URL` | Backend API base URL |
 
-## Validation
+Keep private credentials exclusively in the backend environment. Never expose Cloudinary secrets or JWT signing secrets through frontend variables.
+
+---
+
+## Authentication and Security
+
+DineFlow implements:
+
+- bcrypt password hashing.
+- JWT authentication using HttpOnly cookies.
+- CSRF protection for unsafe API requests.
+- Session revocation on logout.
+- Protected administrator routes.
+- Exact frontend-origin CORS configuration.
+- Server-side request and image validation.
+
+The frontend does not store authentication tokens in localStorage.
+
+In production:
+- Use HTTPS.
+- Set `NODE_ENV=production`.
+- Use a strong, unique JWT secret.
+- Configure the correct frontend origin.
+- Configure a public HTTPS menu URL ending in `/menu`.
+- Use `COOKIE_SAME_SITE=strict` for same-site hosting.
+- Use `COOKIE_SAME_SITE=none` only when cross-site hosting requires it, with HTTPS.
+
+---
+
+## Testing and Code Quality
+
+### Backend tests
 
 ```powershell
 cd backend
 npm test
 npm audit
+```
 
-cd ..\frontend
+### Frontend tests
+
+```powershell
+cd frontend
+npm test
+```
+
+### Frontend lint
+
+```powershell
 npm run lint
+```
+
+### Production build
+
+```powershell
 npm run build
 ```
 
-The first backend test run downloads the MongoDB binary used by `mongodb-memory-server`.
+The current automated test results from the development workspace:
 
-## Environment and Deployment
+| Check | Result |
+|---|---:|
+| Backend tests | 20 passed |
+| Frontend tests | 10 passed |
+| Frontend lint | 0 warnings, 0 errors |
+| Frontend production build | Passed |
 
-See [docs/DEPLOYMENT_GUIDE.md](docs/DEPLOYMENT_GUIDE.md) for MongoDB, Cloudinary, cookie security, and provider-neutral deployment guidance. Hosting providers and production credentials have not been selected.
+These results describe the tested development workspace, not a live production deployment.
+
+---
+
+## Production Deployment
+
+Production deployment requires:
+
+1. MongoDB Atlas database configuration.
+2. Backend hosting with production environment variables.
+3. Cloudinary account and backend-only credentials.
+4. Frontend hosting with the production API URL.
+5. HTTPS configuration.
+6. Production QR code URL configuration.
+7. Live API, database, authentication, image upload, and mobile QR verification.
+
+The detailed deployment instructions are available here:
+
+[Deployment Guide](docs/DEPLOYMENT_GUIDE.md)
+
+**Production deployment has not yet been completed.** Hosting providers and production credentials still need to be configured.
+
+---
+
+## Project Scope
+
+This version focuses on a single-restaurant digital menu and administrator management.
+
+The following features are outside the current scope:
+
+- Online payments.
+- Customer ordering.
+- Food delivery.
+- Table reservations.
+- Public administrator registration.
+
+---
 
 ## Documentation
 
-Project requirements, architecture, API contracts, test cases, database model, modules, workflows, and current progress are documented in [docs/](docs/).
+Additional technical documentation:
+
+- [Project Overview](docs/PROJECT_OVERVIEW.md)
+- [Requirements](docs/REQUIREMENTS.md)
+- [System Architecture](docs/SYSTEM_ARCHITECTURE.md)
+- [Database Design](docs/DATABASE_DESIGN.md)
+- [API Documentation](docs/API_DOCUMENTATION.md)
+- [Module Documentation](docs/MODULE_DOCUMENTATION.md)
+- [Deployment Guide](docs/DEPLOYMENT_GUIDE.md)
+- [Test Cases](docs/TEST_CASES.md)
+- [Workflow](docs/WORKFLOW.md)
+
+---
+
+## Author
+
+**Syam12max**
+
+GitHub: https://github.com/Syam12max
+
+Repository: https://github.com/Syam12max/restaurant-digital-menu
+
+---
+
+*DineFlow – A simple, secure, and responsive digital menu experience for restaurants.*
