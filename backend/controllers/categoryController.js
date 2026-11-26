@@ -1,0 +1,90 @@
+const Category = require('../models/Category');
+const Food = require('../models/Food');
+const AppError = require('../utils/AppError');
+const { success } = require('../utils/apiResponse');
+
+function validateDisplayOrder(value) {
+  if ((typeof value !== 'string' && typeof value !== 'number') ||
+      (typeof value === 'string' && !value.trim())) {
+    throw new AppError('Display order must be a non-negative integer', 400);
+  }
+  const displayOrder = Number(value);
+  if (!Number.isInteger(displayOrder) || displayOrder < 0) {
+    throw new AppError('Display order must be a non-negative integer', 400);
+  }
+  return displayOrder;
+}
+
+async function getCategories(req, res, next) {
+  try {
+    const categories = await Category.find({ restaurantId: req.admin.restaurantId }).sort({ displayOrder: 1, name: 1 });
+    return success(res, 200, 'Categories retrieved', { categories });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function getCategory(req, res, next) {
+  try {
+    const category = await Category.findOne({ _id: req.params.categoryId, restaurantId: req.admin.restaurantId });
+    if (!category) throw new AppError('Category not found', 404);
+    return success(res, 200, 'Category retrieved', { category });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function createCategory(req, res, next) {
+  try {
+    const { name, displayOrder = 0 } = req.body;
+    if (typeof name !== 'string' || !name.trim()) throw new AppError('Category name is required', 400);
+    const parsedDisplayOrder = validateDisplayOrder(displayOrder);
+
+    const category = await Category.create({
+      name: name.trim(),
+      displayOrder: parsedDisplayOrder,
+      restaurantId: req.admin.restaurantId,
+    });
+    return success(res, 201, 'Category created', { category });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateCategory(req, res, next) {
+  try {
+    const category = await Category.findOne({ _id: req.params.categoryId, restaurantId: req.admin.restaurantId });
+    if (!category) throw new AppError('Category not found', 404);
+
+    if (req.body.name !== undefined) {
+      if (typeof req.body.name !== 'string' || !req.body.name.trim()) throw new AppError('Category name is required', 400);
+      category.name = req.body.name.trim();
+    }
+    if (req.body.displayOrder !== undefined) {
+      category.displayOrder = validateDisplayOrder(req.body.displayOrder);
+    }
+    await category.save();
+    return success(res, 200, 'Category updated', { category });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function deleteCategory(req, res, next) {
+  try {
+    const category = await Category.findOne({ _id: req.params.categoryId, restaurantId: req.admin.restaurantId });
+    if (!category) throw new AppError('Category not found', 404);
+
+    const foodCount = await Food.countDocuments({ categoryId: category._id, restaurantId: req.admin.restaurantId });
+    if (foodCount > 0) {
+      throw new AppError('Category cannot be deleted while foods are assigned to it', 409);
+    }
+
+    await category.deleteOne();
+    return success(res, 200, 'Category deleted', {});
+  } catch (error) {
+    next(error);
+  }
+}
+
+module.exports = { getCategories, getCategory, createCategory, updateCategory, deleteCategory };
