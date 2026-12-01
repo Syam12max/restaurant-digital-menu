@@ -34,7 +34,7 @@ All routes below are implemented unless marked otherwise. Database operations re
 - Auth: CSRF token required; no existing session required.
 - Body: `{ "email": "admin@example.com", "password": "..." }`
 - Success: `200`, safe administrator profile, and HttpOnly session cookie. JWT is not returned to JavaScript.
-- Errors: `400` invalid/missing fields, `401` invalid credentials, `503` database/auth configuration unavailable.
+- Errors: `400` invalid/missing fields, `401` invalid credentials, `429` too many attempts (rate limited per IP and email: 10 attempts per 15 minutes by default, configurable with `LOGIN_RATE_MAX` and `LOGIN_RATE_WINDOW_MS`), `503` database/auth configuration unavailable.
 
 ### POST `/api/auth/logout`
 
@@ -61,7 +61,7 @@ All routes below are implemented unless marked otherwise. Database operations re
 
 - Auth: Public.
 - Query: Optional `categoryId`, `search`.
-- Success: `200` public restaurant fields, categories with available foods, and available food fields only.
+- Success: `200` public restaurant fields, categories with foods, and food fields including the `isAvailable` status. Unavailable foods are listed with `isAvailable: false` so the menu can display availability badges.
 - Errors: `400` invalid category/search value, `404` restaurant not configured.
 
 ### GET `/api/restaurant/settings`
@@ -104,6 +104,7 @@ All routes below are implemented unless marked otherwise. Database operations re
 - Auth: Session cookie and CSRF token.
 - Body: `{ "name": "Mains", "displayOrder": 1 }`
 - Success: `201`.
+- Errors: `400` invalid name/display order, `409` a category with the same name (case-insensitive) already exists, `503` database unavailable.
 - Errors: `400` invalid name/order, `409` duplicate name, `401`.
 
 ### GET `/api/categories/:categoryId`

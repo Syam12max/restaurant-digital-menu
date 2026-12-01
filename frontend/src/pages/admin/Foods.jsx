@@ -3,6 +3,7 @@ import api from '../../services/api';
 import FoodImage from '../../components/FoodImage';
 import LoadingState from '../../components/LoadingState';
 import EmptyState from '../../components/EmptyState';
+import UploadProgress from '../../components/UploadProgress';
 
 const blankFood = { name: '', categoryId: '', price: '', description: '', imageUrl: '', isAvailable: true };
 
@@ -15,6 +16,7 @@ export default function Foods() {
   const [imagePreview, setImagePreview] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
 
   async function load(showLoading = false) {
     if (showLoading) setLoading(true);
@@ -91,6 +93,12 @@ export default function Foods() {
   async function submit(event) {
     event.preventDefault();
     setError('');
+    setUploadProgress(0);
+    const uploadConfig = {
+      onUploadProgress: (progressEvent) => {
+        if (progressEvent.total) setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100));
+      },
+    };
     try {
       const payload = new FormData();
       payload.append('name', form.name);
@@ -99,12 +107,14 @@ export default function Foods() {
       payload.append('description', form.description);
       payload.append('isAvailable', String(form.isAvailable));
       if (selectedImage) payload.append('image', selectedImage);
-      if (editingId) await api.put(`/foods/${editingId}`, payload);
-      else await api.post('/foods', payload);
+      if (editingId) await api.put(`/foods/${editingId}`, payload, uploadConfig);
+      else await api.post('/foods', payload, uploadConfig);
       reset();
       await load(true);
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Could not save food.');
+    } finally {
+      setUploadProgress(null);
     }
   }
 
@@ -162,6 +172,7 @@ export default function Foods() {
           <p className="field-hint">JPEG, PNG, or WebP. Maximum 5 MB.</p>
           {imagePreview && <div className="image-preview"><FoodImage src={imagePreview} alt="Food preview" fallbackClassName="food-preview-fallback" /><span>{selectedImage ? 'New image preview' : 'Current image'}</span></div>}
           <label className="checkbox-label"><input type="checkbox" checked={form.isAvailable} onChange={(event) => setForm({ ...form, isAvailable: event.target.checked })} />Available</label>
+          <UploadProgress progress={uploadProgress} />
           <div className="form-actions">
             <button className="button button-primary" type="submit">{editingId ? 'Save changes' : 'Add food'}</button>
             {editingId && <button className="button button-ghost" type="button" onClick={reset}>Cancel</button>}

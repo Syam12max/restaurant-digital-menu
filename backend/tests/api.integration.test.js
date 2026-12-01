@@ -174,6 +174,28 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
     });
     assert.equal(duplicate.status, 409);
 
+    const caseDuplicate = await request('/categories', {
+      method: 'POST',
+      body: { name: 'test mains', displayOrder: 1 },
+    });
+    assert.equal(caseDuplicate.status, 409);
+
+    const sidesResponse = await request('/categories', {
+      method: 'POST',
+      body: { name: 'Test Sides', displayOrder: 2 },
+    });
+    assert.equal(sidesResponse.status, 201);
+    const sidesId = (await parseResponse(sidesResponse)).data.category._id;
+
+    const renameDuplicate = await request(`/categories/${categoryId}`, {
+      method: 'PUT',
+      body: { name: 'test sides' },
+    });
+    assert.equal(renameDuplicate.status, 409);
+
+    const removedSides = await request(`/categories/${sidesId}`, { method: 'DELETE' });
+    assert.equal(removedSides.status, 200);
+
     const invalidPrice = await request('/foods', {
       method: 'POST',
       body: { name: 'Bad dish', categoryId, price: 'NaN' },
@@ -291,11 +313,12 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
     assert.equal(storedImagePublicId.startsWith('local:foods/'), true);
   });
 
-  await t.test('public menu filters unavailable foods and exposes only public fields', async () => {
+  await t.test('public menu exposes availability status and only public fields', async () => {
     const publicResponse = await request('/menu', { cookies: false });
     assert.equal(publicResponse.status, 200);
     let menu = (await parseResponse(publicResponse)).data;
     assert.equal(menu.foods.length, 1);
+    assert.equal(menu.foods[0].isAvailable, true);
     const searchMenu = await request('/menu?search=Herb', { cookies: false });
     assert.equal((await parseResponse(searchMenu)).data.foods.length, 1);
     const categoryMenu = await request(`/menu?categoryId=${categoryId}`, { cookies: false });
@@ -311,8 +334,9 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
     assert.equal(availability.status, 200);
     const unavailableMenu = await request('/menu', { cookies: false });
     menu = (await parseResponse(unavailableMenu)).data;
-    assert.equal(menu.foods.length, 0);
-    assert.equal(menu.categories.length, 0);
+    assert.equal(menu.foods.length, 1);
+    assert.equal(menu.foods[0].isAvailable, false);
+    assert.equal(menu.categories.length, 1);
   });
 
   await t.test('restaurant settings, logo, QR, and database analytics work', async () => {

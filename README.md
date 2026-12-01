@@ -14,7 +14,7 @@ DineFlow allows restaurant customers to browse a digital menu using a public URL
 - Responsive, mobile-first menu interface.
 - Browse food items by category.
 - Search menu items.
-- Display food availability and prices.
+- Display food availability and prices, with an availability badge per item (unavailable items are shown greyed out).
 - View restaurant information and contact details.
 - Access the menu through a public URL or QR code.
 
@@ -32,6 +32,8 @@ DineFlow allows restaurant customers to browse a digital menu using a public URL
 - Password hashing using bcrypt.
 - JWT-based authentication using HttpOnly cookies.
 - CSRF double-submit token protection.
+- Login rate limiting (10 attempts per 15 minutes per IP and email, configurable).
+- Case-insensitive duplicate category protection independent of database indexes.
 - Revocable administrator sessions.
 - Protected administrative API routes.
 - Server-side input validation.

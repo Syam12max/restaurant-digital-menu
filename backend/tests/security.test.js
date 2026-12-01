@@ -181,3 +181,24 @@ test('authentication middleware rejects revoked and mismatched restaurant sessio
     else process.env.JWT_SECRET = oldSecret;
   }
 });
+
+test('login rate limiter blocks attempts after the configured maximum', () => {
+  const { createRateLimiter } = require('../middleware/rateLimit');
+  const limiter = createRateLimiter({
+    windowMs: 1000,
+    max: 3,
+    keyGenerator: () => 'fixed-key',
+    message: 'Too many login attempts.',
+  });
+
+  const outcomes = [];
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    limiter({ ip: '127.0.0.1', body: { email: 'a@b.c' } }, { setHeader: () => {} }, (error) => {
+      outcomes.push(error ? error.statusCode : null);
+    });
+  }
+  assert.deepEqual(outcomes, [null, null, null, 429, 429]);
+
+  const limited = outcomes.find((code) => code === 429);
+  assert.equal(limited, 429);
+});

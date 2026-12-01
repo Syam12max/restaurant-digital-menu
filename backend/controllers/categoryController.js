@@ -34,11 +34,26 @@ async function getCategory(req, res, next) {
   }
 }
 
+const DUPLICATE_CATEGORY_MESSAGE = 'A category with that name already exists';
+
+async function findDuplicateCategory(restaurantId, name, excludeId) {
+  const pattern = `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`;
+  const filter = {
+    restaurantId,
+    name: { $regex: pattern, $options: 'i' },
+  };
+  if (excludeId) filter._id = { $ne: excludeId };
+  return Category.findOne(filter);
+}
+
 async function createCategory(req, res, next) {
   try {
     const { name, displayOrder = 0 } = req.body;
     if (typeof name !== 'string' || !name.trim()) throw new AppError('Category name is required', 400);
     const parsedDisplayOrder = validateDisplayOrder(displayOrder);
+
+    const duplicate = await findDuplicateCategory(req.admin.restaurantId, name.trim());
+    if (duplicate) throw new AppError(DUPLICATE_CATEGORY_MESSAGE, 409);
 
     const category = await Category.create({
       name: name.trim(),
@@ -58,7 +73,10 @@ async function updateCategory(req, res, next) {
 
     if (req.body.name !== undefined) {
       if (typeof req.body.name !== 'string' || !req.body.name.trim()) throw new AppError('Category name is required', 400);
-      category.name = req.body.name.trim();
+      const trimmedName = req.body.name.trim();
+      const duplicate = await findDuplicateCategory(req.admin.restaurantId, trimmedName, category._id);
+      if (duplicate) throw new AppError(DUPLICATE_CATEGORY_MESSAGE, 409);
+      category.name = trimmedName;
     }
     if (req.body.displayOrder !== undefined) {
       category.displayOrder = validateDisplayOrder(req.body.displayOrder);
@@ -87,4 +105,4 @@ async function deleteCategory(req, res, next) {
   }
 }
 
-module.exports = { getCategories, getCategory, createCategory, updateCategory, deleteCategory };
+module.exports = { getCategories, getCategory, createCategory, updateCategory, deleteCategory, findDuplicateCategory };

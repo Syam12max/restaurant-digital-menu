@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import api from '../../services/api';
 import LoadingState from '../../components/LoadingState';
+import UploadProgress from '../../components/UploadProgress';
 import { resolveImageUrl } from '../../services/imageUrl.js';
 
 const initialSettings = {
@@ -19,6 +20,29 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
+  const [uploadProgress, setUploadProgress] = useState(null);
+
+  function chooseLogo(event) {
+    const file = event.target.files?.[0];
+    if (!file) {
+      setLogoFile(null);
+      return;
+    }
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      setError('Choose a JPEG, PNG, or WebP logo image.');
+      event.target.value = '';
+      setLogoFile(null);
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setError('Logo image must be 5 MB or smaller.');
+      event.target.value = '';
+      setLogoFile(null);
+      return;
+    }
+    setError('');
+    setLogoFile(file);
+  }
 
   useEffect(() => {
     let active = true;
@@ -45,9 +69,14 @@ export default function Settings() {
       const response = await api.put('/restaurant/settings', { name, description, address, phone, openingHours });
       setSettings({ ...settings, ...response.data.data.restaurant });
       if (logoFile) {
+        setUploadProgress(0);
         const formData = new FormData();
         formData.append('image', logoFile);
-        const logoResponse = await api.put('/restaurant/logo', formData);
+        const logoResponse = await api.put('/restaurant/logo', formData, {
+          onUploadProgress: (progressEvent) => {
+            if (progressEvent.total) setUploadProgress(Math.round((progressEvent.loaded / progressEvent.total) * 100));
+          },
+        });
         setSettings((current) => ({ ...current, ...logoResponse.data.data.restaurant }));
         setLogoFile(null);
       }
@@ -55,6 +84,7 @@ export default function Settings() {
     } catch (requestError) {
       setError(requestError.response?.data?.message || 'Could not save restaurant settings.');
     } finally {
+      setUploadProgress(null);
       setSaving(false);
     }
   }
@@ -89,9 +119,10 @@ export default function Settings() {
         <div className="logo-setting">
           <h2>Restaurant logo</h2>
           {settings.logoUrl && <img className="logo-preview" src={resolveImageUrl(settings.logoUrl)} alt="Restaurant logo" />}
-          <label>Choose logo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={(event) => setLogoFile(event.target.files?.[0] || null)} /></label>
+          <label>Choose logo<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseLogo} /></label>
           <p className="field-hint">JPEG, PNG, or WebP, up to 5 MB.</p>
           {logoFile && <p className="field-hint">Selected: {logoFile.name}</p>}
+          <UploadProgress progress={uploadProgress} />
           {settings.logoUrl && <button className="button button-ghost" type="button" onClick={removeLogo}>Remove logo</button>}
         </div>
         <button className="button button-primary settings-submit" type="submit" disabled={saving}>{saving ? 'Saving...' : 'Save settings'}</button>

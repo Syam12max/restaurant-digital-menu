@@ -97,7 +97,7 @@ export default function PublicMenu() {
         foods.length === 0 ? <EmptyState title="No dishes found" message="Try another search or category." /> :
         <div className="food-grid">
           {foods.map((food) => (
-            <article className="food-card" key={food._id}>
+            <article className={`food-card${food.isAvailable ? '' : ' unavailable'}`} key={food._id}>
               {food.imageUrl ? <FoodImage src={food.imageUrl} alt={food.name} fallbackClassName="food-image-placeholder" /> : <div className="food-image-placeholder">DineFlow</div>}
               <div className="food-card-body">
                 <div className="food-card-heading">
@@ -105,7 +105,9 @@ export default function PublicMenu() {
                   <strong>${Number(food.price).toFixed(2)}</strong>
                 </div>
                 {food.description && <p>{food.description}</p>}
-                <span className="availability">Available</span>
+                <span className={`availability${food.isAvailable ? '' : ' availability-off'}`}>
+                  {food.isAvailable ? 'Available' : 'Unavailable'}
+                </span>
               </div>
             </article>
           ))}

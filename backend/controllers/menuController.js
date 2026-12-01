@@ -12,7 +12,7 @@ async function getPublicMenu(req, res, next) {
       .select('name description logoUrl address phone openingHours menuSlug');
     if (!restaurant) throw new AppError('Restaurant menu not configured', 404);
 
-    const filter = { restaurantId: restaurant._id, isAvailable: true };
+    const filter = { restaurantId: restaurant._id };
     if (req.query.categoryId) {
       if (!mongoose.Types.ObjectId.isValid(req.query.categoryId)) {
         throw new AppError('Invalid category identifier', 400);
@@ -21,26 +21,27 @@ async function getPublicMenu(req, res, next) {
     }
     if (req.query.search !== undefined) {
       if (typeof req.query.search !== 'string') throw new AppError('Search must be text', 400);
-      if (!req.query.search.trim()) delete filter.$or;
-      else filter.$or = [
-      { name: { $regex: escapeRegex(req.query.search.trim()), $options: 'i' } },
-      { description: { $regex: escapeRegex(req.query.search.trim()), $options: 'i' } },
-      ];
+      if (req.query.search.trim()) {
+        filter.$or = [
+          { name: { $regex: escapeRegex(req.query.search.trim()), $options: 'i' } },
+          { description: { $regex: escapeRegex(req.query.search.trim()), $options: 'i' } },
+        ];
+      }
     }
 
-    const [availableCategoryFoods, availableFoods] = await Promise.all([
-      Food.find({ restaurantId: restaurant._id, isAvailable: true }).select('categoryId'),
+    const [menuFoods, foods] = await Promise.all([
+      Food.find({ restaurantId: restaurant._id }).select('categoryId'),
       Food.find(filter)
       .select('name description price imageUrl isAvailable categoryId')
       .populate('categoryId', 'name')
       .sort({ name: 1 }),
     ]);
-    const visibleCategoryIds = new Set(availableCategoryFoods.map((food) => String(food.categoryId)));
+    const visibleCategoryIds = new Set(menuFoods.map((food) => String(food.categoryId)));
     const categories = await Category.find({ restaurantId: restaurant._id, _id: { $in: [...visibleCategoryIds] } })
       .select('name displayOrder')
       .sort({ displayOrder: 1, name: 1 });
 
-    return success(res, 200, 'Public menu retrieved', { restaurant, categories, foods: availableFoods });
+    return success(res, 200, 'Public menu retrieved', { restaurant, categories, foods });
   } catch (error) {
     next(error);
   }

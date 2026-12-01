@@ -20,6 +20,12 @@ const { uploadsDirectory } = require('./utils/imageStorage');
 const app = express();
 const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
 
+if (process.env.TRUST_PROXY) {
+  app.set('trust proxy', Number.isNaN(Number(process.env.TRUST_PROXY))
+    ? process.env.TRUST_PROXY
+    : Number(process.env.TRUST_PROXY));
+}
+
 app.use(cors({ origin: allowedOrigin, credentials: true }));
 app.use(cookieParser());
 app.use(express.json({ limit: '1mb' }));

@@ -34,6 +34,9 @@ RESTAURANT_HOURS=Your opening hours
 CLOUDINARY_CLOUD_NAME=
 CLOUDINARY_API_KEY=
 CLOUDINARY_API_SECRET=
+LOGIN_RATE_MAX=10
+LOGIN_RATE_WINDOW_MS=900000
+TRUST_PROXY=1
 ```
 
 Never commit `.env` or use example credentials. Generate a unique `JWT_SECRET` locally (at least 32 random characters) and choose a unique initial-admin password. Do not send either value in chat or commit it. The frontend `.env.example` points `VITE_API_URL` to `http://localhost:5001/api`; backend CORS `FRONTEND_URL` must be the frontend **origin** (`http://localhost:5173`), not the API URL.
@@ -48,6 +51,8 @@ Never commit `.env` or use example credentials. Generate a unique `JWT_SECRET` l
 - `PORT` defaults to 5001; this avoids the unrelated application occupying port 5000 in this workspace.
 - Frontend `VITE_API_URL` defaults to `http://localhost:5001/api` to match the backend.
 - `COOKIE_SAME_SITE` defaults to `strict`; `JWT_EXPIRES_IN` and restaurant seed fields have defaults.
+- `LOGIN_RATE_MAX` (default 10) and `LOGIN_RATE_WINDOW_MS` (default 900000) control per-IP/per-email login rate limiting. The in-memory limiter suits a single API process; for multiple instances, move it to a shared store.
+- `TRUST_PROXY` sets Express's `trust proxy` (for example `1` behind one nginx/CDN layer) so the rate limiter and logs see real client IPs. Leave it unset when the API is directly exposed.
 - Cloudinary's three `CLOUDINARY_*` variables are optional for development, but all are required for production image uploads.
 
 The backend validates `MONGODB_URI` when connecting, `JWT_SECRET` during login, and the initial-admin fields in the setup script. Startup currently continues listening if MongoDB connection fails; `/api/health` then returns 503.
