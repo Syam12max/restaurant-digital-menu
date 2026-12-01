@@ -11,6 +11,15 @@ const allowedTypes = new Map([
   ['image/webp', 'webp'],
 ]);
 
+function configureCloudinary() {
+  cloudinary.config({
+    cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
+    api_key: process.env.CLOUDINARY_API_KEY,
+    api_secret: process.env.CLOUDINARY_API_SECRET,
+    secure: true,
+  });
+}
+
 function cloudinaryConfigured() {
   return Boolean(
     process.env.CLOUDINARY_CLOUD_NAME &&
@@ -28,22 +37,24 @@ async function uploadImage(buffer, folder) {
   }
 
   if (cloudinaryConfigured()) {
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-      secure: true,
-    });
+    configureCloudinary();
 
-    const result = await new Promise((resolve, reject) => {
-      const stream = cloudinary.uploader.upload_stream(
-        { folder: `dineflow/${folder}`, resource_type: 'image', allowed_formats: ['jpg', 'png', 'webp'] },
-        (error, uploaded) => error ? reject(error) : resolve(uploaded)
-      );
-      stream.end(buffer);
-    });
-
-    return { imageUrl: result.secure_url, imagePublicId: `cloudinary:${result.public_id}` };
+    try {
+      const result = await new Promise((resolve, reject) => {
+        const stream = cloudinary.uploader.upload_stream(
+          { folder: `dineflow/${folder}`, resource_type: 'image', allowed_formats: ['jpg', 'png', 'webp'] },
+          (error, uploaded) => error ? reject(error) : resolve(uploaded)
+        );
+        stream.end(buffer);
+      });
+      if (!result?.secure_url || !result?.public_id) {
+        throw new Error('Cloudinary returned an incomplete upload response');
+      }
+      return { imageUrl: result.secure_url, imagePublicId: `cloudinary:${result.public_id}` };
+    } catch (error) {
+      console.error(`Cloudinary upload failed: ${error.http_code || ''} ${error.message}`);
+      throw new AppError('Image upload failed. Check the Cloudinary configuration or try again.', 502);
+    }
   }
 
   if (process.env.NODE_ENV === 'production') {
@@ -62,15 +73,16 @@ async function deleteImage(imagePublicId) {
 
   if (imagePublicId.startsWith('cloudinary:')) {
     if (!cloudinaryConfigured()) throw new AppError('Cloudinary is not configured for image cleanup', 503);
-    cloudinary.config({
-      cloud_name: process.env.CLOUDINARY_CLOUD_NAME,
-      api_key: process.env.CLOUDINARY_API_KEY,
-      api_secret: process.env.CLOUDINARY_API_SECRET,
-      secure: true,
-    });
+    configureCloudinary();
     const publicId = imagePublicId.slice('cloudinary:'.length);
-    const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
-    if (result.result !== 'ok' && result.result !== 'not found') {
+    try {
+      const result = await cloudinary.uploader.destroy(publicId, { resource_type: 'image', invalidate: true });
+      if (result.result !== 'ok' && result.result !== 'not found') {
+        throw new Error(`Unexpected Cloudinary destroy result: ${result.result}`);
+      }
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      console.error(`Cloudinary image cleanup failed: ${error.http_code || ''} ${error.message}`);
       throw new AppError('Cloudinary image cleanup failed', 502);
     }
     return;

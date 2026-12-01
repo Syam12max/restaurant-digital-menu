@@ -52,6 +52,11 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
   process.env.JWT_SECRET = 'integration-test-secret-with-at-least-thirty-two-characters';
   process.env.PUBLIC_MENU_URL = `${frontendOrigin}/menu`;
   process.env.COOKIE_SAME_SITE = 'strict';
+  // Force local image storage: dotenv does not override variables already set,
+  // and real Cloudinary credentials must never be used by the test suite.
+  for (const key of ['CLOUDINARY_CLOUD_NAME', 'CLOUDINARY_API_KEY', 'CLOUDINARY_API_SECRET']) {
+    process.env[key] = '';
+  }
 
   mongo = await MongoMemoryServer.create();
   process.env.MONGODB_URI = mongo.getUri();

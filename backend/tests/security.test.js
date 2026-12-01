@@ -202,3 +202,98 @@ test('login rate limiter blocks attempts after the configured maximum', () => {
   const limited = outcomes.find((code) => code === 429);
   assert.equal(limited, 429);
 });
+
+test('cloudinary upload returns a secure URL and public id on success', async () => {
+  const cloudinary = require('cloudinary').v2;
+  const { uploadImage, deleteImage } = require('../utils/imageStorage');
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+    'base64'
+  );
+
+  const originalEnv = { ...process.env };
+  process.env.NODE_ENV = 'test';
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = '123456789012345';
+  process.env.CLOUDINARY_API_SECRET = 'test-secret-value-1234567890';
+
+  const originalUploadStream = cloudinary.uploader.upload_stream;
+  const originalDestroy = cloudinary.uploader.destroy;
+  cloudinary.uploader.upload_stream = (options, callback) => {
+    const stream = {
+      end: () => callback(null, {
+        secure_url: 'https://res.cloudinary.com/test-cloud/image/upload/v1/dineflow/foods/abc123.png',
+        public_id: 'dineflow/foods/abc123',
+      }),
+    };
+    return stream;
+  };
+  let destroyedId = null;
+  cloudinary.uploader.destroy = (publicId) => {
+    destroyedId = publicId;
+    return Promise.resolve({ result: 'ok' });
+  };
+
+  try {
+    const uploaded = await uploadImage(png, 'foods');
+    assert.equal(uploaded.imageUrl, 'https://res.cloudinary.com/test-cloud/image/upload/v1/dineflow/foods/abc123.png');
+    assert.equal(uploaded.imagePublicId, 'cloudinary:dineflow/foods/abc123');
+
+    await deleteImage(uploaded.imagePublicId);
+    assert.equal(destroyedId, 'dineflow/foods/abc123');
+  } finally {
+    cloudinary.uploader.upload_stream = originalUploadStream;
+    cloudinary.uploader.destroy = originalDestroy;
+    for (const key of Object.keys(originalEnv)) process.env[key] = originalEnv[key];
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_API_KEY;
+    delete process.env.CLOUDINARY_API_SECRET;
+  }
+});
+
+test('cloudinary upload and cleanup failures return safe errors without leaking credentials', async () => {
+  const cloudinary = require('cloudinary').v2;
+  const { uploadImage, deleteImage } = require('../utils/imageStorage');
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/l9sAAAAASUVORK5CYII=',
+    'base64'
+  );
+
+  const originalEnv = { ...process.env };
+  const secretValue = 'test-secret-value-1234567890';
+  process.env.NODE_ENV = 'test';
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = '123456789012345';
+  process.env.CLOUDINARY_API_SECRET = secretValue;
+
+  const originalUploadStream = cloudinary.uploader.upload_stream;
+  const originalDestroy = cloudinary.uploader.destroy;
+  const originalError = console.error;
+  console.error = () => {};
+  cloudinary.uploader.upload_stream = (options, callback) => {
+    const stream = {
+      end: () => callback({ http_code: 401, message: 'Invalid Signature abc123' }),
+    };
+    return stream;
+  };
+  cloudinary.uploader.destroy = () => Promise.reject({ http_code: 500, message: 'destroy exploded' });
+
+  try {
+    await assert.rejects(
+      uploadImage(png, 'foods'),
+      (error) => error.statusCode === 502 && !error.message.includes(secretValue)
+    );
+    await assert.rejects(
+      deleteImage('cloudinary:dineflow/foods/missing'),
+      (error) => error.statusCode === 502 && !error.message.includes(secretValue)
+    );
+  } finally {
+    cloudinary.uploader.upload_stream = originalUploadStream;
+    cloudinary.uploader.destroy = originalDestroy;
+    console.error = originalError;
+    for (const key of Object.keys(originalEnv)) process.env[key] = originalEnv[key];
+    delete process.env.CLOUDINARY_CLOUD_NAME;
+    delete process.env.CLOUDINARY_API_KEY;
+    delete process.env.CLOUDINARY_API_SECRET;
+  }
+});
