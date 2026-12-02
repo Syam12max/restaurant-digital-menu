@@ -54,6 +54,27 @@ app.use('/api/restaurant', restaurantRoutes);
 app.use('/api/qr', qrRoutes);
 app.use('/api/analytics', analyticsRoutes);
 
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, message: 'API route not found', errors: [] });
+});
+
+// Optional same-origin production frontend: serve the built SPA from Express
+// when SERVE_FRONTEND is enabled, with an SPA routing fallback for React Router.
+if (process.env.SERVE_FRONTEND === 'true') {
+  const path = require('path');
+  const frontendDist = process.env.FRONTEND_DIST || path.join(__dirname, '..', 'frontend', 'dist');
+  const fs = require('fs');
+  if (fs.existsSync(frontendDist)) {
+    app.use(express.static(frontendDist));
+    app.use((req, res, next) => {
+      if (req.method !== 'GET') return next();
+      res.sendFile(path.join(frontendDist, 'index.html'));
+    });
+  } else {
+    console.warn(`SERVE_FRONTEND is enabled but ${frontendDist} does not exist`);
+  }
+}
+
 app.use((req, res) => {
   res.status(404).json({ success: false, message: 'API route not found', errors: [] });
 });

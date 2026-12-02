@@ -135,26 +135,25 @@ For browsers that block third-party cookies, deploy frontend and API on the same
 
 ## 7. Frontend Deployment
 
-Provider selection is unresolved.
+The recommended V1 production arrangement is the **single-service deployment**: the Express API also serves the built React SPA, so the site, the API, and the public `/menu` share one HTTPS origin. This keeps HttpOnly `SameSite=strict` cookies, CSRF origin checks, and the QR menu URL working without any cross-site cookie configuration.
 
-1. Configure `VITE_API_URL` as the deployed API base ending in `/api`.
-2. Build with `npm run build`.
-3. Host the Vite `dist/` output on the selected static/app platform.
-4. Configure history fallback so `/menu` and `/admin/*` serve `index.html`.
-5. Configure exact `FRONTEND_URL` in the backend to the frontend origin.
+1. Build the frontend without a development `VITE_API_URL` (the bundle then uses same-origin `/api`): `npm --prefix frontend run build`.
+2. On the backend host, set `SERVE_FRONTEND=true` (and optionally `FRONTEND_DIST` if `dist/` is copied elsewhere).
+3. Express serves `frontend/dist` and falls back to `index.html` for `/menu` and `/admin/*` routes.
+4. Set `FRONTEND_URL` to the service origin (for example `https://dineflow-xxxx.onrender.com`) and `PUBLIC_MENU_URL` to `https://dineflow-xxxx.onrender.com/menu`.
 
-## 8. Backend Deployment
+A split deployment (frontend on Netlify, API on Render) also works but requires `COOKIE_SAME_SITE=none` plus cross-origin CORS with credentials, because the API cookie is then third-party. The single-service arrangement avoids this entirely.
 
-Provider selection is unresolved.
+## 8. Backend Deployment (Render blueprint)
 
-1. Install production dependencies from `backend/package-lock.json`.
-2. Configure all environment values in the host's secret manager.
-3. Set `PORT` according to host requirements.
-4. Allow the backend host to reach Atlas.
-5. Enable HTTPS and configure trusted proxy behavior if required by the host.
-6. Configure Cloudinary credentials.
-7. Start with `npm start`.
-8. Verify `/api/health` reports database connectivity.
+The repository contains a `render.yaml` blueprint for one Node web service that builds the frontend, installs backend dependencies, and starts `node backend/server.js` with a `/api/health` health check.
+
+1. In the Render dashboard, create the service from the blueprint (New → Blueprint → select `Syam12max/restaurant-digital-menu`).
+2. Set the secret environment variables in the dashboard (never in Git):
+   `MONGODB_URI` (Atlas connection string), `JWT_SECRET` (32+ random characters), `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, `CLOUDINARY_API_SECRET`.
+3. After the first deploy, read the assigned service URL and set `FRONTEND_URL` and `PUBLIC_MENU_URL` (origin + `/menu`), then redeploy.
+4. Allow the Render service's egress IP to reach Atlas (or allow `0.0.0.0/0` in Atlas network access for managed hosts).
+5. Verify `https://<service>/api/health` returns `database: connected`.
 
 ## 9. Security Checklist
 

@@ -1,0 +1,52 @@
+# DineFlow production deployment blueprint (Render).
+#
+# One Node web service serves the Express API and the built React frontend
+# from the same origin, so HttpOnly cookies, CSRF origin checks, and the
+# public /menu URL all work without cross-site cookie configuration.
+#
+# Secret values (sync: false) must be set in the Render dashboard
+# (Environment tab) after the blueprint is created:
+#   MONGODB_URI, JWT_SECRET, CLOUDINARY_*, and once the service URL is
+#   assigned: FRONTEND_URL (https://<service>) and PUBLIC_MENU_URL
+#   (https://<service>/menu). The existing Atlas database already contains
+#   the restaurant and administrator, so no seed variables are required.
+services:
+  - type: web
+    name: dineflow
+    runtime: node
+    plan: free
+    region: oregon
+    buildCommand: npm --prefix frontend install && npm --prefix frontend run build && npm --prefix backend install
+    startCommand: node backend/server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: SERVE_FRONTEND
+        value: "true"
+      - key: PORT
+        value: 10000
+      - key: TRUST_PROXY
+        value: "1"
+      - key: COOKIE_SAME_SITE
+        value: strict
+      - key: LOGIN_RATE_MAX
+        value: "10"
+      - key: LOGIN_RATE_WINDOW_MS
+        value: "900000"
+      # Secrets — set these in the Render dashboard before first deploy:
+      - key: MONGODB_URI
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CLOUDINARY_CLOUD_NAME
+        sync: false
+      - key: CLOUDINARY_API_KEY
+        sync: false
+      - key: CLOUDINARY_API_SECRET
+        sync: false
+      # Set after the service URL is assigned:
+      - key: FRONTEND_URL
+        sync: false
+      - key: PUBLIC_MENU_URL
+        sync: false
