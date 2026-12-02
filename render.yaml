@@ -16,7 +16,11 @@ services:
     runtime: node
     plan: free
     region: oregon
-    buildCommand: npm --prefix frontend install && npm --prefix frontend run build && npm --prefix backend install
+    # NODE_ENV=production is set during the Render build, which makes npm
+    # install omit devDependencies (vite, @vitejs/plugin-react). --include=dev
+    # ensures the build toolchain is installed while NODE_ENV stays production
+    # for the runtime.
+    buildCommand: npm --prefix frontend install --include=dev && npm --prefix frontend run build && npm --prefix backend install
     startCommand: node backend/server.js
     healthCheckPath: /api/health
     envVars:
