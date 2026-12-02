@@ -16,9 +16,13 @@ const restaurantRoutes = require('./routes/restaurantRoutes');
 const qrRoutes = require('./routes/qrRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
 const { uploadsDirectory } = require('./utils/imageStorage');
+const { getAllowedOrigins } = require('./utils/origin');
 
 const app = express();
-const allowedOrigin = process.env.FRONTEND_URL || 'http://localhost:5173';
+// Normalize allowed CORS origins (scheme + host) so an env value carrying a
+// path or trailing slash still matches the browser's Origin header.
+const corsOrigins = [...getAllowedOrigins()];
+const allowedOrigin = corsOrigins.length > 0 ? corsOrigins : ['http://localhost:5173'];
 
 if (process.env.TRUST_PROXY) {
   app.set('trust proxy', Number.isNaN(Number(process.env.TRUST_PROXY))

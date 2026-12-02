@@ -1,6 +1,7 @@
 const crypto = require('crypto');
 const AppError = require('../utils/AppError');
 const { CSRF_COOKIE, setCsrfCookie } = require('../config/authCookies');
+const { isOriginAllowed } = require('../utils/origin');
 
 function issueToken(req, res, next) {
   const existingToken = req.cookies?.[CSRF_COOKIE];
@@ -15,8 +16,11 @@ function protectCsrf(req, res, next) {
   if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
 
   const origin = req.get('origin');
-  const expectedOrigin = process.env.FRONTEND_URL;
-  if (origin && expectedOrigin && origin !== expectedOrigin) {
+  // Accept the request's own (same-origin) requests and any origin that matches
+  // the normalized FRONTEND_URL / PUBLIC_MENU_URL origins. Foreign origins are
+  // still rejected. Comparison is by origin (scheme + host), so an env value
+  // carrying a path or trailing slash no longer blocks legitimate requests.
+  if (origin && !isOriginAllowed(req, origin)) {
     return next(new AppError('Request origin is not allowed', 403));
   }
 

@@ -29,7 +29,7 @@ test('CSRF middleware requires matching cookie and header values', () => {
   protectCsrf({
     method: 'DELETE',
     cookies: { dineflow_csrf: token },
-    get: () => 'different',
+    get: (name) => name === 'x-csrf-token' ? 'different' : undefined,
   }, {}, (error) => { rejected = error; });
   assert.equal(rejected.statusCode, 403);
   assert.equal(rejected.code, 'CSRF_TOKEN_INVALID');
@@ -43,6 +43,79 @@ test('CSRF middleware requires matching cookie and header values', () => {
   assert.equal(missingTokenError.statusCode, 403);
   assert.equal(missingTokenError.code, 'CSRF_TOKEN_REQUIRED');
 });
+
+test('CSRF origin validation accepts same-origin and normalized FRONTEND_URL variants and rejects foreign origins', () => {
+  const token = 'a'.repeat(64);
+  const originalFrontend = process.env.FRONTEND_URL;
+  const originalMenuUrl = process.env.PUBLIC_MENU_URL;
+  const originalEnv = process.env.NODE_ENV;
+  const productionOrigin = 'https://dineflow-60nl.onrender.com';
+
+  function makeRequest(origin, host = 'dineflow-60nl.onrender.com') {
+    return {
+      method: 'POST',
+      cookies: { dineflow_csrf: token },
+      protocol: 'https',
+      get: (name) => {
+        if (name === 'origin') return origin;
+        if (name === 'host') return host;
+        if (name === 'x-csrf-token') return token;
+        return undefined;
+      },
+    };
+  }
+
+  function run(req) {
+    let result = null;
+    protectCsrf(req, {}, (error) => { result = error || 'passed'; });
+    return result;
+  }
+
+  try {
+    process.env.NODE_ENV = 'test';
+    process.env.PUBLIC_MENU_URL = `${productionOrigin}/menu`;
+
+    // FRONTEND_URL carrying a path still validates the plain origin
+    process.env.FRONTEND_URL = `${productionOrigin}/menu`;
+    assert.equal(run(makeRequest(productionOrigin)), 'passed');
+
+    // FRONTEND_URL with a trailing slash also normalizes to the plain origin
+    process.env.FRONTEND_URL = `${productionOrigin}/`;
+    assert.equal(run(makeRequest(productionOrigin)), 'passed');
+
+    // Case-insensitive host comparison
+    assert.equal(run(makeRequest('https://DINEFLOW-60NL.onrender.com')), 'passed');
+
+    // Same-origin request is accepted even when FRONTEND_URL points elsewhere
+    process.env.FRONTEND_URL = 'https://admin-console.example.com';
+    assert.equal(run(makeRequest('https://api.example.com', 'api.example.com')), 'passed');
+
+    // A genuinely foreign origin is rejected with 403
+    process.env.FRONTEND_URL = `${productionOrigin}/menu`;
+    const foreign = run(makeRequest('https://evil.example'));
+    assert.equal(foreign.statusCode, 403);
+    assert.equal(foreign.message, 'Request origin is not allowed');
+
+    // Missing Origin header (non-browser client) is not blocked by the origin check
+    assert.equal(run(makeRequest(undefined)), 'passed');
+  } finally {
+    if (originalFrontend === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = originalFrontend;
+    if (originalMenuUrl === undefined) delete process.env.PUBLIC_MENU_URL;
+    else process.env.PUBLIC_MENU_URL = originalMenuUrl;
+    if (originalEnv === undefined) delete process.env.NODE_ENV;
+    else process.env.NODE_ENV = originalEnv;
+  }
+});
+
+test('QR URL equivalence tolerates trailing slash variants', () => {
+  const { equivalentUrls } = require('../controllers/qrController');
+  assert.equal(equivalentUrls('https://dineflow-60nl.onrender.com/menu', 'https://dineflow-60nl.onrender.com/menu/'), true);
+  assert.equal(equivalentUrls('https://dineflow-60nl.onrender.com/menu', 'https://dineflow-60nl.onrender.com/menu'), true);
+  assert.equal(equivalentUrls('https://dineflow-60nl.onrender.com/menu', 'https://other.example/menu'), false);
+  assert.equal(equivalentUrls('https://dineflow-60nl.onrender.com/menu', 'https://dineflow-60nl.onrender.com/dashboard'), false);
+});
+
 
 test('CSRF token issuance reuses a valid cookie and replaces missing or malformed values', () => {
   function issue(cookies = {}) {

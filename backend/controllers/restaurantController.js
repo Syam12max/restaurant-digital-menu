@@ -107,7 +107,12 @@ async function deleteLogo(req, res, next) {
         console.error(cleanupWarning, cleanupError.message);
       }
     }
-    return success(res, 200, 'Restaurant logo removed', { cleanupWarning });
+    // Return the updated restaurant so clients (Settings logo preview) can
+    // clear the removed logo without reloading the page.
+    return success(res, 200, 'Restaurant logo removed', {
+      restaurant: await Restaurant.findById(restaurant._id).select(publicFields),
+      cleanupWarning,
+    });
   } catch (error) {
     next(error);
   }

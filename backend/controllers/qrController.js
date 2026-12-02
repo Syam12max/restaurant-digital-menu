@@ -29,7 +29,20 @@ function getPublicMenuUrl() {
       throw new AppError('PUBLIC_MENU_URL must use HTTPS and a publicly reachable hostname in production', 500);
     }
   }
-  return menuUrl.toString();
+  // Canonical form without a trailing slash so equivalent configs
+  // (e.g. ".../menu" vs ".../menu/") store and compare identically.
+  return menuUrl.toString().replace(/\/+$/, '');
+}
+
+function equivalentUrls(a, b) {
+  const normalize = (value) => {
+    try {
+      return new URL(value).toString().replace(/\/+$/, '');
+    } catch {
+      return String(value).replace(/\/+$/, '');
+    }
+  };
+  return normalize(a) === normalize(b);
 }
 
 async function generateQr(req, res, next) {
@@ -56,7 +69,7 @@ async function getQr(req, res, next) {
   try {
     const qrMenu = await QRMenu.findOne({ restaurantId: req.admin.restaurantId });
     if (!qrMenu) throw new AppError('QR code has not been generated yet', 404);
-    if (qrMenu.menuUrl !== getPublicMenuUrl()) {
+    if (qrMenu.menuUrl !== getPublicMenuUrl() && !equivalentUrls(qrMenu.menuUrl, getPublicMenuUrl())) {
       throw new AppError('Saved QR code URL differs from configured public menu URL; regenerate it', 409);
     }
     return success(res, 200, 'Menu QR code retrieved', { qrMenu });
@@ -65,4 +78,4 @@ async function getQr(req, res, next) {
   }
 }
 
-module.exports = { getQr, generateQr, getPublicMenuUrl };
+module.exports = { getQr, generateQr, getPublicMenuUrl, equivalentUrls };

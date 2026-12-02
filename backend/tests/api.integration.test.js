@@ -19,9 +19,9 @@ const frontendOrigin = 'http://localhost:5173';
 const adminEmail = 'admin@dineflow.test';
 const adminPassword = 'Dineflow-test-password-2026';
 
-async function request(path, { method = 'GET', body, headers = {}, cookies = true } = {}) {
+async function request(path, { method = 'GET', body, headers = {}, cookies = true, origin = frontendOrigin } = {}) {
   const requestHeaders = new Headers(headers);
-  requestHeaders.set('Origin', frontendOrigin);
+  if (origin !== null) requestHeaders.set('Origin', origin);
   if (cookies && cookieHeader) requestHeaders.set('Cookie', cookieHeader);
   if (body && !(body instanceof FormData) && !requestHeaders.has('Content-Type')) {
     requestHeaders.set('Content-Type', 'application/json');
@@ -374,14 +374,32 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
     logoData.set('image', new Blob([png], { type: 'image/png' }), 'logo.png');
     const logo = await request('/restaurant/logo', { method: 'PUT', body: logoData });
     assert.equal(logo.status, 200);
-    assert.match((await parseResponse(logo)).data.restaurant.logoUrl, /^\/uploads\/logos\//);
+    const firstLogoUrl = (await parseResponse(logo)).data.restaurant.logoUrl;
+    assert.match(firstLogoUrl, /^\/uploads\/logos\//);
     const uploadedLogoFiles = fs.readdirSync(logoDirectory).filter((file) => !existingLogoFiles.has(file));
     assert.equal(uploadedLogoFiles.length, 1);
     const uploadedLogoPath = path.join(logoDirectory, uploadedLogoFiles[0]);
+
+    // Replacing the logo removes the previous file
+    const replaceLogoData = new FormData();
+    replaceLogoData.set('image', new Blob([png], { type: 'image/png' }), 'logo-replacement.png');
+    const replaceLogo = await request('/restaurant/logo', { method: 'PUT', body: replaceLogoData });
+    assert.equal(replaceLogo.status, 200);
+    const replacedLogoUrl = (await parseResponse(replaceLogo)).data.restaurant.logoUrl;
+    assert.match(replacedLogoUrl, /^\/uploads\/logos\//);
+    assert.notEqual(replacedLogoUrl, firstLogoUrl);
+    assert.equal(fs.existsSync(uploadedLogoPath), false);
+
     const removeLogo = await request('/restaurant/logo', { method: 'DELETE' });
     assert.equal(removeLogo.status, 200);
-    assert.equal((await parseResponse(removeLogo)).data.cleanupWarning, null);
-    assert.equal(fs.existsSync(uploadedLogoPath), false);
+    const removeLogoData = (await parseResponse(removeLogo)).data;
+    assert.equal(removeLogoData.cleanupWarning, null);
+    // The removal response carries the updated restaurant so the client can
+    // clear the logo preview immediately
+    assert.equal(removeLogoData.restaurant.logoUrl, '');
+    assert.equal(Object.hasOwn(removeLogoData.restaurant, 'logoPublicId'), false);
+    const replacementFiles = fs.readdirSync(logoDirectory).filter((file) => !existingLogoFiles.has(file));
+    assert.equal(replacementFiles.length, 0);
 
     const qr = await request('/qr');
     assert.equal(qr.status, 404);
@@ -403,6 +421,107 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
     assert.equal(stats.menuGrowth.find((entry) => entry.month === currentMonth)?.foodsAdded, 1);
   });
 
+  await t.test('origin validation normalizes configured FRONTEND_URL and rejects foreign origins', async () => {
+    const originalFrontendUrl = process.env.FRONTEND_URL;
+    const originalMenuUrl = process.env.PUBLIC_MENU_URL;
+    const productionOrigin = 'https://dineflow-60nl.onrender.com';
+
+    try {
+      // FRONTEND_URL configured with a path (the deployed misconfiguration)
+      process.env.FRONTEND_URL = `${productionOrigin}/menu`;
+      const allowedWithPath = await request('/categories', {
+        method: 'POST',
+        body: {},
+        origin: productionOrigin,
+      });
+      assert.notEqual(allowedWithPath.status, 403);
+      assert.equal(allowedWithPath.status, 400); // reached validation, origin accepted
+
+      // FRONTEND_URL with a trailing slash
+      process.env.FRONTEND_URL = `${productionOrigin}/`;
+      const allowedWithSlash = await request('/categories', {
+        method: 'POST',
+        body: {},
+        origin: productionOrigin,
+      });
+      assert.equal(allowedWithSlash.status, 400);
+
+      // Correctly configured FRONTEND_URL (origin only)
+      process.env.FRONTEND_URL = productionOrigin;
+      const allowedPlain = await request('/categories', {
+        method: 'POST',
+        body: {},
+        origin: productionOrigin,
+      });
+      assert.equal(allowedPlain.status, 400);
+
+      // A genuinely foreign origin is rejected
+      const foreign = await request('/categories', {
+        method: 'POST',
+        body: {},
+        origin: 'https://evil.example',
+      });
+      assert.equal(foreign.status, 403);
+      assert.equal((await parseResponse(foreign)).message, 'Request origin is not allowed');
+
+      // Same-origin requests (browser Origin equals the request's own origin)
+      // are accepted even when FRONTEND_URL points elsewhere
+      process.env.FRONTEND_URL = productionOrigin;
+      const sameOrigin = await request('/categories', {
+        method: 'POST',
+        body: {},
+        origin: new URL(baseUrl).origin,
+      });
+      assert.equal(sameOrigin.status, 400);
+
+      // Requests without an Origin header are not blocked by the origin check
+      const noOrigin = await request('/categories', { method: 'POST', body: {}, origin: null });
+      assert.equal(noOrigin.status, 400);
+    } finally {
+      if (originalFrontendUrl === undefined) delete process.env.FRONTEND_URL;
+      else process.env.FRONTEND_URL = originalFrontendUrl;
+      if (originalMenuUrl === undefined) delete process.env.PUBLIC_MENU_URL;
+      else process.env.PUBLIC_MENU_URL = originalMenuUrl;
+    }
+  });
+
+  await t.test('QR generate, regenerate, and get tolerate equivalent PUBLIC_MENU_URL variants', async () => {
+    const originalMenuUrl = process.env.PUBLIC_MENU_URL;
+
+    try {
+      // Generate with a trailing-slash variant: stored URL is canonical (no slash)
+      process.env.PUBLIC_MENU_URL = `${frontendOrigin}/menu/`;
+      const generated = await request('/qr/generate', { method: 'POST', body: {} });
+      assert.equal(generated.status, 200);
+      let qrMenu = (await parseResponse(generated)).data.qrMenu;
+      assert.equal(qrMenu.menuUrl, `${frontendOrigin}/menu`);
+      assert.match(qrMenu.qrImageUrl, /^data:image\/png;base64,/);
+
+      // GET /qr succeeds when config drops the trailing slash (equivalent URL)
+      process.env.PUBLIC_MENU_URL = `${frontendOrigin}/menu`;
+      let fetched = await request('/qr');
+      assert.equal(fetched.status, 200);
+      assert.equal((await parseResponse(fetched)).data.qrMenu.menuUrl, `${frontendOrigin}/menu`);
+
+      // GET /qr returns 409 when the config points somewhere else
+      process.env.PUBLIC_MENU_URL = 'https://other.example/menu';
+      fetched = await request('/qr');
+      assert.equal(fetched.status, 409);
+
+      // Regenerating against the new config updates the stored URL and clears the 409
+      const regenerated = await request('/qr/generate', { method: 'POST', body: {} });
+      assert.equal(regenerated.status, 200);
+      qrMenu = (await parseResponse(regenerated)).data.qrMenu;
+      assert.equal(qrMenu.menuUrl, 'https://other.example/menu');
+      assert.match(qrMenu.qrImageUrl, /^data:image\/png;base64,/);
+      fetched = await request('/qr');
+      assert.equal(fetched.status, 200);
+    } finally {
+      if (originalMenuUrl === undefined) delete process.env.PUBLIC_MENU_URL;
+      else process.env.PUBLIC_MENU_URL = originalMenuUrl;
+    }
+  });
+
   await t.test('logout revokes old session and category can be deleted after food deletion', async () => {
     const deleteFood = await request(`/foods/${foodId}`, { method: 'DELETE' });
     assert.equal(deleteFood.status, 200);
@@ -411,6 +530,16 @@ test('authenticated API workflows, image storage, public menu, QR, and analytics
 
     const logout = await request('/auth/logout', { method: 'POST', body: {} });
     assert.equal(logout.status, 200);
+    // Both auth cookies must be cleared (expired) by the logout response
+    const clearedCookies = logout.headers.getSetCookie();
+    assert.ok(
+      clearedCookies.some((value) => /^dineflow_session=;/.test(value) && /Expires=Thu, 01 Jan 1970/i.test(value)),
+      'Expected dineflow_session to be cleared'
+    );
+    assert.ok(
+      clearedCookies.some((value) => /^dineflow_csrf=;/.test(value) && /Expires=Thu, 01 Jan 1970/i.test(value)),
+      'Expected dineflow_csrf to be cleared'
+    );
     const oldCookie = cookieHeader;
     const sessionFromCookie = oldCookie.split('; ').find((value) => value.startsWith('dineflow_session='));
     cookieHeader = sessionFromCookie;
