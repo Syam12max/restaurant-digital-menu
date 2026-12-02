@@ -4,6 +4,7 @@ import FoodImage from '../../components/FoodImage';
 import LoadingState from '../../components/LoadingState';
 import EmptyState from '../../components/EmptyState';
 import UploadProgress from '../../components/UploadProgress';
+import { formatInr, formatInrOrDash } from '../../utils/currency';
 
 const blankFood = { name: '', categoryId: '', price: '', description: '', imageUrl: '', isAvailable: true };
 
@@ -167,6 +168,7 @@ export default function Foods() {
             </select>
           </label>
           <label>Price<input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label>
+          {form.price !== '' && Number.isFinite(Number(form.price)) && <p className="field-hint">Displayed as {formatInr(form.price)}</p>}
           <label>Description<textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
           <label>Food image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} /></label>
           <p className="field-hint">JPEG, PNG, or WebP. Maximum 5 MB.</p>
@@ -185,7 +187,7 @@ export default function Foods() {
               <thead><tr><th>Food</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>{foods.map((food) => (
                 <tr key={food._id}>
-                  <td><div className="food-name-cell">{food.imageUrl && <FoodImage src={food.imageUrl} alt="" className="food-table-image" fallbackClassName="food-table-image-fallback" fallbackLabel="No image" />}<span>{food.name}</span></div></td><td>{food.categoryId?.name || '-'}</td><td>${Number(food.price).toFixed(2)}</td>
+                  <td><div className="food-name-cell">{food.imageUrl && <FoodImage src={food.imageUrl} alt="" className="food-table-image" fallbackClassName="food-table-image-fallback" fallbackLabel="No image" />}<span>{food.name}</span></div></td><td>{food.categoryId?.name || '-'}</td><td>{formatInrOrDash(food.price)}</td>
                   <td><button className={food.isAvailable ? 'status status-on' : 'status status-off'} type="button" onClick={() => toggleAvailability(food)}>{food.isAvailable ? 'Available' : 'Unavailable'}</button></td>
                   <td><div className="table-actions"><button type="button" onClick={() => edit(food)}>Edit</button>{food.imageUrl && <button className="danger" type="button" onClick={() => removeImage(food)}>Image</button>}<button className="danger" type="button" onClick={() => remove(food)}>Delete</button></div></td>
                 </tr>

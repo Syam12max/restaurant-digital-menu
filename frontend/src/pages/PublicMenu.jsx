@@ -3,6 +3,7 @@ import api from '../services/api';
 import FoodImage from '../components/FoodImage';
 import LoadingState from '../components/LoadingState';
 import EmptyState from '../components/EmptyState';
+import { formatInrOrDash } from '../utils/currency';
 
 export default function PublicMenu() {
   const [restaurant, setRestaurant] = useState(null);
@@ -102,7 +103,7 @@ export default function PublicMenu() {
               <div className="food-card-body">
                 <div className="food-card-heading">
                   <h2>{food.name}</h2>
-                  <strong>${Number(food.price).toFixed(2)}</strong>
+                  <strong>{formatInrOrDash(food.price)}</strong>
                 </div>
                 {food.description && <p>{food.description}</p>}
                 <span className={`availability${food.isAvailable ? '' : ' availability-off'}`}>
