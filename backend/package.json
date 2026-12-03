@@ -7,7 +7,8 @@
     "start": "node server.js",
     "dev": "node --watch server.js",
     "setup:admin": "node scripts/createInitialAdmin.js",
-    "test": "node --test"
+    "test": "node --test",
+    "test:transactions": "node --test tests/transactions.test.js"
   },
   "keywords": [],
   "type": "commonjs",

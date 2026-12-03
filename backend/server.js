@@ -15,6 +15,8 @@ const menuRoutes = require('./routes/menuRoutes');
 const restaurantRoutes = require('./routes/restaurantRoutes');
 const qrRoutes = require('./routes/qrRoutes');
 const analyticsRoutes = require('./routes/analyticsRoutes');
+const orderRoutes = require('./routes/orderRoutes');
+const serviceablePinRoutes = require('./routes/serviceablePinRoutes');
 const { uploadsDirectory } = require('./utils/imageStorage');
 const { getAllowedOrigins } = require('./utils/origin');
 
@@ -57,6 +59,17 @@ app.use('/api', menuRoutes);
 app.use('/api/restaurant', restaurantRoutes);
 app.use('/api/qr', qrRoutes);
 app.use('/api/analytics', analyticsRoutes);
+app.use('/api/orders', orderRoutes);
+app.use('/api/delivery/pins', serviceablePinRoutes);
+
+app.use((req, res, next) => {
+  if (req.path === '/track' || req.path.startsWith('/track/')) {
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data: https://res.cloudinary.com; connect-src 'self'; object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'");
+  }
+  next();
+});
 
 app.use('/api', (req, res) => {
   res.status(404).json({ success: false, message: 'API route not found', errors: [] });

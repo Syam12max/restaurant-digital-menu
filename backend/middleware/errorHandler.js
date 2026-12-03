@@ -25,7 +25,12 @@ function errorHandler(error, req, res, next) {
   }
 
   if (statusCode >= 500 && !error.isOperational) {
-    console.error(error);
+    console.error('[api-error]', {
+      name: error.name || 'Error',
+      method: req.method,
+      path: req.path,
+      code: typeof error.code === 'string' ? error.code : undefined,
+    });
   }
 
   res.status(statusCode).json({

@@ -21,6 +21,7 @@ export default function Dashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [qrError, setQrError] = useState('');
+  const [incomingOrders, setIncomingOrders] = useState(0);
 
   useEffect(() => {
     let active = true;
@@ -40,9 +41,25 @@ export default function Dashboard() {
       } catch (requestError) {
         if (active) setQrError(requestError.response?.data?.message || 'QR preview is not available.');
       }
+      try {
+        const response = await api.get('/orders', { params: { status: 'CONFIRMED', limit: 1 } });
+        if (active) setIncomingOrders(response.data.data.total || 0);
+      } catch { /* Keep existing dashboard usable if the orders panel is unavailable. */ }
     }
     loadDashboard();
     return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function refreshIncoming() {
+      try {
+        const response = await api.get('/orders', { params: { status: 'CONFIRMED', limit: 1 } });
+        if (active) setIncomingOrders(response.data.data.total || 0);
+      } catch { /* Preserve dashboard availability if order APIs are not ready. */ }
+    }
+    const timer = window.setInterval(refreshIncoming, 30000);
+    return () => { active = false; window.clearInterval(timer); };
   }, []);
 
   if (loading) return <LoadingState message="Loading dashboard data..." />;
@@ -50,6 +67,7 @@ export default function Dashboard() {
   return (
     <section>
       <div className="page-heading"><div><p className="eyebrow">Overview</p><h1>Dashboard</h1></div></div>
+      <Link className="panel incoming-orders-link" to="/admin/orders"><span>Incoming confirmed orders</span><strong>{incomingOrders}</strong></Link>
       {error && <div className="error-banner">{error}</div>}
       {!analytics ? <EmptyState title="Analytics unavailable" message="Check the database connection and try again." /> : (
         <>

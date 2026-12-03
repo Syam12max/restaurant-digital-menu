@@ -5,6 +5,7 @@ const AppError = require('../utils/AppError');
 const { success } = require('../utils/apiResponse');
 const { parsePrice, parseBoolean, escapeRegex } = require('../utils/validation');
 const { uploadImage, deleteImage } = require('../utils/imageStorage');
+const { orderingVersionFilter } = require('../utils/orderingVersion');
 
 async function validateCategory(categoryId, restaurantId) {
   if (!mongoose.Types.ObjectId.isValid(categoryId)) {
@@ -45,11 +46,13 @@ async function getFood(req, res, next) {
 async function createFood(req, res, next) {
   let uploadedImage;
   try {
-    const { name, categoryId, price, description = '', isAvailable = 'true' } = req.body;
+    const { name, categoryId, price, description = '', isAvailable = 'true', foodType = null } = req.body;
     if (typeof name !== 'string' || !name.trim()) throw new AppError('Food name is required', 400);
     if (typeof description !== 'string') throw new AppError('Description must be text', 400);
     const parsedPrice = parsePrice(price);
     const available = parseBoolean(isAvailable, 'isAvailable');
+    const normalizedFoodType = foodType === 'null' || foodType === '' ? null : foodType;
+    if (normalizedFoodType !== null && !['VEG', 'NON_VEG'].includes(normalizedFoodType)) throw new AppError('foodType must be VEG, NON_VEG, or null', 400);
     await validateCategory(categoryId, req.admin.restaurantId);
 
     if (req.file) uploadedImage = await uploadImage(req.file.buffer, 'foods');
@@ -62,6 +65,7 @@ async function createFood(req, res, next) {
       imageUrl: uploadedImage?.imageUrl || '',
       imagePublicId: uploadedImage?.imagePublicId || '',
       isAvailable: available,
+      foodType: normalizedFoodType,
     });
     return success(res, 201, 'Food created', { food });
   } catch (error) {
@@ -79,7 +83,7 @@ async function createFood(req, res, next) {
 async function updateFood(req, res, next) {
   let uploadedImage;
   try {
-    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId });
+    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId }).select('+orderingVersion');
     if (!food) throw new AppError('Food not found', 404);
 
     if (req.body.name !== undefined) {
@@ -98,6 +102,13 @@ async function updateFood(req, res, next) {
       food.description = req.body.description;
     }
     if (req.body.isAvailable !== undefined) food.isAvailable = parseBoolean(req.body.isAvailable, 'isAvailable');
+    if (req.body.foodType !== undefined) {
+      const normalizedFoodType = req.body.foodType === 'null' || req.body.foodType === '' ? null : req.body.foodType;
+      if (normalizedFoodType !== null && !['VEG', 'NON_VEG'].includes(normalizedFoodType)) {
+        throw new AppError('foodType must be VEG, NON_VEG, or null', 400);
+      }
+      food.foodType = normalizedFoodType;
+    }
 
     const oldImagePublicId = food.imagePublicId;
     if (req.file) {
@@ -106,7 +117,24 @@ async function updateFood(req, res, next) {
       food.imagePublicId = uploadedImage.imagePublicId;
     }
 
-    await food.save();
+    const updated = await Food.findOneAndUpdate(
+      orderingVersionFilter(food, { restaurantId: req.admin.restaurantId }),
+      {
+        $set: {
+          name: food.name,
+          categoryId: food.categoryId,
+          price: food.price,
+          description: food.description,
+          isAvailable: food.isAvailable,
+          foodType: food.foodType,
+          imageUrl: food.imageUrl,
+          imagePublicId: food.imagePublicId,
+        },
+        $inc: { orderingVersion: 1 },
+      },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) throw new AppError('Food changed concurrently. Reload and retry.', 409, [], 'ORDERING_CONFLICT');
     let cleanupWarning = null;
     if (uploadedImage && oldImagePublicId) {
       try {
@@ -116,7 +144,7 @@ async function updateFood(req, res, next) {
         console.error(cleanupWarning, cleanupError.message);
       }
     }
-    return success(res, 200, 'Food updated', { food, cleanupWarning });
+    return success(res, 200, 'Food updated', { food: updated, cleanupWarning });
   } catch (error) {
     if (uploadedImage) {
       try {
@@ -134,12 +162,14 @@ async function updateAvailability(req, res, next) {
     if (typeof req.body.isAvailable !== 'boolean') {
       throw new AppError('isAvailable must be a boolean', 400);
     }
+    const current = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId }).select('+orderingVersion');
+    if (!current) throw new AppError('Food not found', 404);
     const food = await Food.findOneAndUpdate(
-      { _id: req.params.foodId, restaurantId: req.admin.restaurantId },
-      { isAvailable: req.body.isAvailable },
+      orderingVersionFilter(current, { restaurantId: req.admin.restaurantId }),
+      { $set: { isAvailable: req.body.isAvailable }, $inc: { orderingVersion: 1 } },
       { returnDocument: 'after', runValidators: true }
     );
-    if (!food) throw new AppError('Food not found', 404);
+    if (!food) throw new AppError('Food changed concurrently. Reload and retry.', 409, [], 'ORDERING_CONFLICT');
     return success(res, 200, 'Food availability updated', { food });
   } catch (error) {
     next(error);
@@ -148,10 +178,11 @@ async function updateAvailability(req, res, next) {
 
 async function deleteFood(req, res, next) {
   try {
-    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId });
+    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId }).select('+orderingVersion');
     if (!food) throw new AppError('Food not found', 404);
     const imagePublicId = food.imagePublicId;
-    await food.deleteOne();
+    const deleted = await Food.deleteOne(orderingVersionFilter(food, { restaurantId: req.admin.restaurantId }));
+    if (deleted.deletedCount !== 1) throw new AppError('Food changed concurrently. Reload and retry.', 409, [], 'ORDERING_CONFLICT');
     let cleanupWarning = null;
     if (imagePublicId) {
       try {
@@ -169,12 +200,15 @@ async function deleteFood(req, res, next) {
 
 async function deleteFoodImage(req, res, next) {
   try {
-    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId });
+    const food = await Food.findOne({ _id: req.params.foodId, restaurantId: req.admin.restaurantId }).select('+orderingVersion');
     if (!food) throw new AppError('Food not found', 404);
     const imagePublicId = food.imagePublicId;
-    food.imageUrl = '';
-    food.imagePublicId = '';
-    await food.save();
+    const updated = await Food.findOneAndUpdate(
+      orderingVersionFilter(food, { restaurantId: req.admin.restaurantId }),
+      { $set: { imageUrl: '', imagePublicId: '' }, $inc: { orderingVersion: 1 } },
+      { returnDocument: 'after', runValidators: true }
+    );
+    if (!updated) throw new AppError('Food changed concurrently. Reload and retry.', 409, [], 'ORDERING_CONFLICT');
 
     let cleanupWarning = null;
     if (imagePublicId) {
@@ -185,7 +219,7 @@ async function deleteFoodImage(req, res, next) {
         console.error(cleanupWarning, cleanupError.message);
       }
     }
-    return success(res, 200, 'Food image removed', { food, cleanupWarning });
+    return success(res, 200, 'Food image removed', { food: updated, cleanupWarning });
   } catch (error) {
     next(error);
   }

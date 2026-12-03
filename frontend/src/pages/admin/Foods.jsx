@@ -6,7 +6,7 @@ import EmptyState from '../../components/EmptyState';
 import UploadProgress from '../../components/UploadProgress';
 import { formatInr, formatInrOrDash } from '../../utils/currency';
 
-const blankFood = { name: '', categoryId: '', price: '', description: '', imageUrl: '', isAvailable: true };
+const blankFood = { name: '', categoryId: '', price: '', description: '', imageUrl: '', isAvailable: true, foodType: '' };
 
 export default function Foods() {
   const [foods, setFoods] = useState([]);
@@ -62,6 +62,7 @@ export default function Foods() {
       description: food.description || '',
       imageUrl: food.imageUrl || '',
       isAvailable: food.isAvailable,
+      foodType: food.foodType || '',
     });
     setImagePreview(food.imageUrl || '');
   }
@@ -107,6 +108,8 @@ export default function Foods() {
       payload.append('price', form.price);
       payload.append('description', form.description);
       payload.append('isAvailable', String(form.isAvailable));
+      if (form.foodType) payload.append('foodType', form.foodType);
+      else if (editingId) payload.append('foodType', 'null');
       if (selectedImage) payload.append('image', selectedImage);
       if (editingId) await api.put(`/foods/${editingId}`, payload, uploadConfig);
       else await api.post('/foods', payload, uploadConfig);
@@ -170,6 +173,13 @@ export default function Foods() {
           <label>Price<input type="number" min="0" step="0.01" value={form.price} onChange={(event) => setForm({ ...form, price: event.target.value })} required /></label>
           {form.price !== '' && Number.isFinite(Number(form.price)) && <p className="field-hint">Displayed as {formatInr(form.price)}</p>}
           <label>Description<textarea rows="3" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} /></label>
+          <label>Dietary classification
+            <select value={form.foodType} onChange={(event) => setForm({ ...form, foodType: event.target.value })}>
+              <option value="">Not classified</option>
+              <option value="VEG">Vegetarian</option>
+              <option value="NON_VEG">Non-vegetarian</option>
+            </select>
+          </label>
           <label>Food image<input type="file" accept="image/jpeg,image/png,image/webp" onChange={chooseImage} /></label>
           <p className="field-hint">JPEG, PNG, or WebP. Maximum 5 MB.</p>
           {imagePreview && <div className="image-preview"><FoodImage src={imagePreview} alt="Food preview" fallbackClassName="food-preview-fallback" /><span>{selectedImage ? 'New image preview' : 'Current image'}</span></div>}
@@ -181,13 +191,13 @@ export default function Foods() {
           </div>
         </form>
 
-        <div className="panel table-panel">
+      <div className="panel table-panel">
           {loading ? <LoadingState /> : foods.length === 0 ? <EmptyState title="No foods" message="Add the first menu item." /> : (
             <table>
-              <thead><tr><th>Food</th><th>Category</th><th>Price</th><th>Status</th><th>Actions</th></tr></thead>
+              <thead><tr><th>Food</th><th>Category</th><th>Price</th><th>Type</th><th>Status</th><th>Actions</th></tr></thead>
               <tbody>{foods.map((food) => (
                 <tr key={food._id}>
-                  <td><div className="food-name-cell">{food.imageUrl && <FoodImage src={food.imageUrl} alt="" className="food-table-image" fallbackClassName="food-table-image-fallback" fallbackLabel="No image" />}<span>{food.name}</span></div></td><td>{food.categoryId?.name || '-'}</td><td>{formatInrOrDash(food.price)}</td>
+                  <td><div className="food-name-cell">{food.imageUrl && <FoodImage src={food.imageUrl} alt="" className="food-table-image" fallbackClassName="food-table-image-fallback" fallbackLabel="No image" />}<span>{food.name}</span></div></td><td>{food.categoryId?.name || '-'}</td><td>{formatInrOrDash(food.price)}</td><td>{food.foodType === 'VEG' ? 'Veg' : food.foodType === 'NON_VEG' ? 'Non-veg' : 'Not classified'}</td>
                   <td><button className={food.isAvailable ? 'status status-on' : 'status status-off'} type="button" onClick={() => toggleAvailability(food)}>{food.isAvailable ? 'Available' : 'Unavailable'}</button></td>
                   <td><div className="table-actions"><button type="button" onClick={() => edit(food)}>Edit</button>{food.imageUrl && <button className="danger" type="button" onClick={() => removeImage(food)}>Image</button>}<button className="danger" type="button" onClick={() => remove(food)}>Delete</button></div></td>
                 </tr>

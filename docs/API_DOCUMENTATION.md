@@ -202,4 +202,44 @@ All routes below are implemented unless marked otherwise. Database operations re
 
 - Public administrator registration.
 - Standalone `/api/uploads/food-image` endpoint; food images are handled atomically through food CRUD.
-- Ordering, payments, delivery, or reservations.
+- Payments, delivery partner assignment, live GPS tracking, messaging, printing, and reservations.
+
+## 10. Online Ordering
+
+### GET `/api/delivery/pins/lookup/:pinCode`
+
+- Auth: Public; rate limited.
+- Success: `200` with `serviceable`; enabled PINs also return delivery charge, minimum subtotal, and estimated delivery minutes in paise/minutes.
+- Errors: `400`, `429`, `503`.
+
+### POST `/api/orders`
+
+- Auth: Public; requires allowed `Origin`, the existing CSRF cookie/header pair, and `Idempotency-Key` containing a UUID v4. Rate limited.
+- Body: item food IDs and quantities, customer name/phone/address/PIN, optional special instructions. Browser totals/prices are rejected as unsupported fields.
+- Success: `201` for a new automatically confirmed order; `200` for a matching idempotent replay within 24 hours. Response includes the tracking token once for the customer.
+- Errors: validation, restaurant unavailable, PIN not serviceable, minimum not met, food missing/unavailable, idempotency conflict/expiry, ordering index or transaction readiness, and rate limiting.
+
+### POST `/api/orders/track`
+
+- Auth: Public; requires allowed `Origin`, CSRF, and rate limit.
+- Body: `{ "token": "<tracking token>" }`. The tracking page obtains the token from the URL fragment, then refreshes it from tab-scoped sessionStorage.
+- Success: `200` allow-listed status, item, and total fields only. Never returns customer phone/address or token/encryption/idempotency metadata.
+- Errors: `400`, `403`, `404`, `429`.
+
+### Admin order endpoints
+
+- `GET /api/orders?status=&from=&to=&page=&limit=` — authenticated order list, including legacy `PENDING` records read-only.
+- `GET /api/orders/:orderId` — authenticated restaurant-scoped detail.
+- `PATCH /api/orders/:orderId/status` — authenticated sequential status advance; body `{ "status": "PREPARING" }`.
+
+### Admin delivery PIN endpoints
+
+- `GET /api/delivery/pins` — authenticated list.
+- `POST /api/delivery/pins` — authenticated create; requires pre-installed unique PIN index.
+- `PATCH /api/delivery/pins/:pinId` — authenticated update/enable/disable with version-guard coordination.
+
+### Restaurant order availability
+
+- `PATCH /api/restaurant/settings/accepting-orders` — authenticated CSRF-protected boolean toggle. Missing legacy values behave as disabled.
+
+Order creation requires a transaction-capable MongoDB deployment and pre-installed reviewed indexes. The application does not automatically create Order or PIN indexes. See `docs/ONLINE_ORDERING_DEPLOYMENT.md` before deployment.

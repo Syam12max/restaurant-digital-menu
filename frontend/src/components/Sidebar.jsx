@@ -8,6 +8,8 @@ export default function Sidebar() {
         <NavLink to="/admin/dashboard">Dashboard</NavLink>
         <NavLink to="/admin/foods">Foods</NavLink>
         <NavLink to="/admin/categories">Categories</NavLink>
+        <NavLink to="/admin/orders">Orders</NavLink>
+        <NavLink to="/admin/delivery-areas">Delivery areas</NavLink>
         <NavLink to="/admin/qr">QR code</NavLink>
         <NavLink to="/admin/settings">Settings</NavLink>
       </nav>

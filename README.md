@@ -302,6 +302,15 @@ npm test
 npm audit
 ```
 
+Replica-set transaction tests can be run separately:
+
+```powershell
+cd backend
+npm run test:transactions
+```
+
+These tests start a local, isolated in-memory MongoDB replica set, connect Mongoose to its generated loopback URI, and drop the per-run test database during cleanup. They do not read `MONGODB_URI` or use an application-configured database. Never point tests at production MongoDB: transaction tests insert and remove test documents, and production data must remain outside the test lifecycle.
+
 ### Frontend tests
 
 ```powershell

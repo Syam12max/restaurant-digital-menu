@@ -52,6 +52,8 @@ a { color: inherit; text-decoration: none; }
 .food-card-heading h2 { font-family: Georgia, serif; margin: 0; font-size: 20px; }
 .food-card-heading strong { color: var(--green); white-space: nowrap; }
 .food-card-body p { color: var(--muted); line-height: 1.55; min-height: 48px; }
+.food-type { display: block; margin: 0 0 10px; color: var(--muted); font-size: 13px; }
+.add-to-cart { margin-top: 14px; width: 100%; }
 .availability { display: inline-block; color: var(--green); background: #eaf3ed; border-radius: 999px; font-size: 12px; font-weight: 800; padding: 6px 9px; }
 .availability-off { color: #9d3f3c; background: #fff2f1; }
 .food-card.unavailable img, .food-card.unavailable .food-image-placeholder { filter: grayscale(.85); opacity: .75; }
@@ -106,6 +108,32 @@ button:focus-visible, a:focus-visible, input:focus-visible, textarea:focus-visib
 .food-preview-fallback { width: 96px; height: 76px; flex: 0 0 96px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 8px; background: #e6e1d6; color: var(--muted); font-size: 11px; text-align: center; }
 .success-banner { border: 1px solid #b9d8c3; background: #edf8f0; color: var(--green); padding: 12px 14px; border-radius: 8px; margin-bottom: 16px; }
 .logout-error { margin: 12px 28px 0; }
+.order-page { max-width: 860px; }
+.order-title { font-family: Georgia, serif; font-size: clamp(34px, 7vw, 56px); margin: 0 0 22px; }
+.order-lines, .checkout-form, .tracking-card { display: grid; gap: 16px; }
+.cart-line { display: flex; justify-content: space-between; gap: 18px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.cart-line h2, .admin-order-card h2, .tracking-card h2 { margin: 0; font-family: Georgia, serif; }
+.cart-line p { color: var(--muted); margin: 7px 0; }
+.quantity-controls { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.quantity-controls button:not(.text-button) { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; background: white; }
+.text-button { border: 0; background: transparent; color: var(--danger); text-decoration: underline; }
+.error-copy { color: var(--danger) !important; }
+.order-total-row { display: flex; justify-content: space-between; gap: 20px; padding: 10px 0; border-top: 1px solid var(--line); }
+.checkout-form label, .order-filters label { display: grid; gap: 7px; font-weight: 700; }
+.pin-check-row { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 12px; }
+.orders-list { display: grid; gap: 14px; margin-top: 16px; }
+.admin-order-card { display: grid; gap: 10px; }
+.admin-order-card p, .admin-order-card ul { margin: 0; }
+.order-card-heading { display: flex; justify-content: space-between; gap: 12px; align-items: center; }
+.order-filters { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; }
+.tracking-card .status-steps { display: flex; flex-wrap: wrap; gap: 8px 18px; padding: 0; list-style-position: inside; color: var(--muted); }
+.tracking-card .status-steps .complete { color: var(--green); font-weight: 800; }
+.tracking-page { min-height: 65vh; }
+.forget-tracking { margin-top: 14px; }
+.delivery-grid { grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); }
+.incoming-orders-link { display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px; }
+.incoming-orders-link strong { font-size: 24px; color: var(--green); }
+.order-availability-setting { margin-top: 18px; max-width: 480px; }
 .admin-grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
 .food-admin-grid { min-width: 0; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); }
 .food-admin-grid > * { min-width: 0; }
@@ -167,6 +195,8 @@ th { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spa
   .admin-content { padding: 16px 12px; }
   .stat-grid { grid-template-columns: 1fr 1fr; }
   .settings-fields { grid-template-columns: 1fr; }
+  .cart-line { flex-direction: column; }
+  .pin-check-row, .order-filters, .delivery-grid { grid-template-columns: 1fr; }
   .settings-description { grid-column: auto; }
   .dashboard-qr { align-items: flex-start; }
   .panel { padding: 14px; }

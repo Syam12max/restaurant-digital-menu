@@ -55,4 +55,19 @@ function loginRateLimiter() {
   });
 }
 
-module.exports = { createRateLimiter, loginRateLimiter };
+function publicRateLimiter(prefix, fallbackMax) {
+  const windowMs = Number(process.env[`${prefix}_RATE_WINDOW_MS`]) || 15 * 60 * 1000;
+  const max = Number(process.env[`${prefix}_RATE_MAX`]) || fallbackMax;
+  return createRateLimiter({
+    windowMs,
+    max,
+    keyGenerator: (req) => req.ip || req.socket?.remoteAddress || 'unknown',
+    message: 'Too many requests. Please try again later.',
+  });
+}
+
+const orderCreationRateLimiter = () => publicRateLimiter('ORDER_CREATE', 8);
+const pinLookupRateLimiter = () => publicRateLimiter('PIN_LOOKUP', 30);
+const trackingRateLimiter = () => publicRateLimiter('ORDER_TRACK', 30);
+
+module.exports = { createRateLimiter, loginRateLimiter, orderCreationRateLimiter, pinLookupRateLimiter, trackingRateLimiter };

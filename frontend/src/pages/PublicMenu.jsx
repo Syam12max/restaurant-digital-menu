@@ -4,6 +4,7 @@ import FoodImage from '../components/FoodImage';
 import LoadingState from '../components/LoadingState';
 import EmptyState from '../components/EmptyState';
 import { formatInrOrDash } from '../utils/currency';
+import { useCart } from '../context/useCart';
 
 export default function PublicMenu() {
   const [restaurant, setRestaurant] = useState(null);
@@ -14,6 +15,7 @@ export default function PublicMenu() {
   const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const cart = useCart();
 
   useEffect(() => {
     const timeout = window.setTimeout(() => setDebouncedSearch(search), 250);
@@ -59,6 +61,9 @@ export default function PublicMenu() {
         )}
         <h1>{restaurant?.name || 'Restaurant menu'}</h1>
         {restaurant?.description && <p>{restaurant.description}</p>}
+        <p className={restaurant?.acceptingOrders ? 'availability' : 'availability availability-off'}>
+          {restaurant?.acceptingOrders ? 'Accepting online orders' : 'Online ordering is currently closed'}
+        </p>
         {(restaurant?.address || restaurant?.phone || restaurant?.openingHours) && (
           <div className="restaurant-details">
             {restaurant.address && <span>{restaurant.address}</span>}
@@ -106,9 +111,13 @@ export default function PublicMenu() {
                   <strong>{formatInrOrDash(food.price)}</strong>
                 </div>
                 {food.description && <p>{food.description}</p>}
+                <span className="food-type">{food.foodType === 'VEG' ? '● Vegetarian' : food.foodType === 'NON_VEG' ? '● Non-vegetarian' : 'Dietary type not classified'}</span>
                 <span className={`availability${food.isAvailable ? '' : ' availability-off'}`}>
                   {food.isAvailable ? 'Available' : 'Unavailable'}
                 </span>
+                <button className="button button-primary add-to-cart" type="button" disabled={!food.isAvailable || !restaurant?.acceptingOrders} onClick={() => cart.add(food)}>
+                  {!food.isAvailable ? 'Unavailable' : restaurant?.acceptingOrders ? 'Add to cart' : 'Ordering closed'}
+                </button>
               </div>
             </article>
           ))}

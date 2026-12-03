@@ -2,15 +2,18 @@ const Restaurant = require('../models/Restaurant');
 const AppError = require('../utils/AppError');
 const { success } = require('../utils/apiResponse');
 const { uploadImage, deleteImage } = require('../utils/imageStorage');
+const { orderingVersionFilter } = require('../utils/orderingVersion');
 
-const publicFields = 'name description logoUrl address phone openingHours menuSlug';
+const publicFields = 'name description logoUrl address phone openingHours menuSlug acceptingOrders';
 const editableFields = ['name', 'description', 'address', 'phone', 'openingHours'];
 
 async function getPublicRestaurant(req, res, next) {
   try {
     const restaurant = await Restaurant.findOne({ menuSlug: 'menu' }).select(publicFields);
     if (!restaurant) throw new AppError('Restaurant menu not configured', 404);
-    return success(res, 200, 'Restaurant retrieved', { restaurant });
+    return success(res, 200, 'Restaurant retrieved', {
+      restaurant: { ...restaurant.toJSON(), acceptingOrders: restaurant.acceptingOrders === true },
+    });
   } catch (error) {
     next(error);
   }
@@ -20,7 +23,9 @@ async function getSettings(req, res, next) {
   try {
     const restaurant = await Restaurant.findById(req.admin.restaurantId).select(publicFields);
     if (!restaurant) throw new AppError('Restaurant not found', 404);
-    return success(res, 200, 'Restaurant settings retrieved', { restaurant });
+    return success(res, 200, 'Restaurant settings retrieved', {
+      restaurant: { ...restaurant.toJSON(), acceptingOrders: restaurant.acceptingOrders === true },
+    });
   } catch (error) {
     next(error);
   }
@@ -43,6 +48,27 @@ async function updateSettings(req, res, next) {
     await restaurant.save();
     return success(res, 200, 'Restaurant settings updated', {
       restaurant: await Restaurant.findById(restaurant._id).select(publicFields),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+async function updateAcceptingOrders(req, res, next) {
+  try {
+    if (!req.body || typeof req.body.acceptingOrders !== 'boolean' || Object.keys(req.body).some((key) => key !== 'acceptingOrders')) {
+      throw new AppError('acceptingOrders must be a boolean', 400);
+    }
+    const restaurant = await Restaurant.findById(req.admin.restaurantId).select('+orderingVersion');
+    if (!restaurant) throw new AppError('Restaurant not found', 404);
+    const updated = await Restaurant.findOneAndUpdate(
+      orderingVersionFilter(restaurant),
+      { $set: { acceptingOrders: req.body.acceptingOrders }, $inc: { orderingVersion: 1 } },
+      { returnDocument: 'after', runValidators: true }
+    ).select(publicFields);
+    if (!updated) throw new AppError('Restaurant settings changed concurrently. Reload and retry.', 409, [], 'ORDERING_CONFLICT');
+    return success(res, 200, 'Restaurant order availability updated', {
+      restaurant: { ...updated.toJSON(), acceptingOrders: updated.acceptingOrders === true },
     });
   } catch (error) {
     next(error);
@@ -118,4 +144,4 @@ async function deleteLogo(req, res, next) {
   }
 }
 
-module.exports = { getPublicRestaurant, getSettings, updateSettings, updateLogo, deleteLogo };
+module.exports = { getPublicRestaurant, getSettings, updateSettings, updateAcceptingOrders, updateLogo, deleteLogo };

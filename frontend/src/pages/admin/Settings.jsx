@@ -11,6 +11,7 @@ const initialSettings = {
   phone: '',
   openingHours: '',
   logoUrl: '',
+  acceptingOrders: false,
 };
 
 export default function Settings() {
@@ -21,6 +22,7 @@ export default function Settings() {
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
   const [uploadProgress, setUploadProgress] = useState(null);
+  const [availabilitySaving, setAvailabilitySaving] = useState(false);
 
   function chooseLogo(event) {
     const file = event.target.files?.[0];
@@ -101,6 +103,20 @@ export default function Settings() {
     }
   }
 
+  async function setAcceptingOrders(acceptingOrders) {
+    setAvailabilitySaving(true);
+    setError('');
+    try {
+      const response = await api.patch('/restaurant/settings/accepting-orders', { acceptingOrders });
+      setSettings((current) => ({ ...current, ...response.data.data.restaurant }));
+      setMessage(acceptingOrders ? 'Online orders are now enabled.' : 'Online orders are now disabled.');
+    } catch (requestError) {
+      setError(requestError.response?.data?.message || 'Could not update order availability.');
+    } finally {
+      setAvailabilitySaving(false);
+    }
+  }
+
   if (loading) return <LoadingState message="Loading restaurant settings..." />;
 
   return (
@@ -115,6 +131,11 @@ export default function Settings() {
           <label>Address<input value={settings.address} onChange={(event) => setSettings({ ...settings, address: event.target.value })} required maxLength="300" /></label>
           <label>Opening hours<input value={settings.openingHours} onChange={(event) => setSettings({ ...settings, openingHours: event.target.value })} required maxLength="200" /></label>
           <label className="settings-description">Description<textarea rows="5" value={settings.description} onChange={(event) => setSettings({ ...settings, description: event.target.value })} maxLength="1000" /></label>
+        </div>
+        <div className="panel order-availability-setting">
+          <h2>Online ordering</h2>
+          <p className="field-hint">Ordering is disabled by default. Turn it on only when your menu and delivery areas are ready.</p>
+          <label className="checkbox-label"><input type="checkbox" checked={settings.acceptingOrders === true} disabled={availabilitySaving} onChange={(event) => setAcceptingOrders(event.target.checked)} />Accept online orders</label>
         </div>
         <div className="logo-setting">
           <h2>Restaurant logo</h2>

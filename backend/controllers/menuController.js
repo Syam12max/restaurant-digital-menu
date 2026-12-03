@@ -9,7 +9,7 @@ const mongoose = require('mongoose');
 async function getPublicMenu(req, res, next) {
   try {
     const restaurant = await Restaurant.findOne({ menuSlug: 'menu' })
-      .select('name description logoUrl address phone openingHours menuSlug');
+      .select('name description logoUrl address phone openingHours menuSlug acceptingOrders');
     if (!restaurant) throw new AppError('Restaurant menu not configured', 404);
 
     const filter = { restaurantId: restaurant._id };
@@ -32,7 +32,7 @@ async function getPublicMenu(req, res, next) {
     const [menuFoods, foods] = await Promise.all([
       Food.find({ restaurantId: restaurant._id }).select('categoryId'),
       Food.find(filter)
-      .select('name description price imageUrl isAvailable categoryId')
+      .select('name description price imageUrl isAvailable foodType categoryId')
       .populate('categoryId', 'name')
       .sort({ name: 1 }),
     ]);
@@ -41,7 +41,11 @@ async function getPublicMenu(req, res, next) {
       .select('name displayOrder')
       .sort({ displayOrder: 1, name: 1 });
 
-    return success(res, 200, 'Public menu retrieved', { restaurant, categories, foods });
+    return success(res, 200, 'Public menu retrieved', {
+      restaurant: { ...restaurant.toJSON(), acceptingOrders: restaurant.acceptingOrders === true },
+      categories,
+      foods: foods.map((food) => ({ ...food.toJSON(), foodType: food.foodType || null })),
+    });
   } catch (error) {
     next(error);
   }

@@ -38,6 +38,22 @@ services:
         value: "10"
       - key: LOGIN_RATE_WINDOW_MS
         value: "900000"
+      - key: ORDER_CREATE_RATE_MAX
+        value: "8"
+      - key: ORDER_CREATE_RATE_WINDOW_MS
+        value: "900000"
+      - key: PIN_LOOKUP_RATE_MAX
+        value: "30"
+      - key: PIN_LOOKUP_RATE_WINDOW_MS
+        value: "900000"
+      - key: ORDER_TRACK_RATE_MAX
+        value: "30"
+      - key: ORDER_TRACK_RATE_WINDOW_MS
+        value: "900000"
+      - key: TRACKING_TOKEN_ENCRYPTION_ACTIVE_VERSION
+        value: V1
+      - key: TRACKING_TOKEN_ENCRYPTION_KEY_V1
+        sync: false
       # Secrets — set these in the Render dashboard before first deploy:
       - key: MONGODB_URI
         sync: false
